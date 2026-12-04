@@ -144,6 +144,7 @@ static void cliGpsPassthrough(char *cmdline);
 
 static void cliHelp(char *cmdline);
 static void cliRssi();
+static void cliI2cScan(char *cmdline);
 /*static void cliMap(char *cmdline);
 
 #ifdef LED_STRIP
@@ -326,7 +327,8 @@ const clicmd_t cmdTable[] = {
 	CLI_COMMAND_DEF("heading", "move pan servo to degrees (0 - 360)", "<degrees>", cliMovePanServo),
 	CLI_COMMAND_DEF("tilt", "move tilt servo to degrees (0 - 90)", "<degrees>", cliMoveTiltServo),
 	CLI_COMMAND_DEF("boot mode", "restart the board to boot mode for load a new version of the firmware", NULL, cliBootMode),
-	CLI_COMMAND_DEF("rssi", "show rssi status", NULL, cliRssi)
+	CLI_COMMAND_DEF("rssi", "show rssi status", NULL, cliRssi),
+	CLI_COMMAND_DEF("i2c_scan", "scan I2C bus for connected devices", NULL, cliI2cScan)
 };
 #define CMD_COUNT (sizeof(cmdTable) / sizeof(clicmd_t))
 
@@ -2465,6 +2467,43 @@ static void cliStatus(char *cmdline)
 #endif
 
     printf("Cycle Time: %d, I2C Errors: %d, config size: %d\r\n", cycleTime, i2cErrorCounter, sizeof(master_t));
+}
+
+static void cliI2cScan(char *cmdline)
+{
+    UNUSED(cmdline);
+
+#ifdef USE_I2C
+    uint8_t addr;
+    uint8_t devicesFound = 0;
+
+    printf("Scanning I2C bus...\r\n");
+
+    for (addr = 0x03; addr <= 0x77; addr++) {
+        if (i2cProbe(addr)) {
+            const char *known = NULL;
+
+            switch (addr) {
+                case 0x0C: known = "AK8963/AK8975"; break;
+                case 0x0D: known = "QMC5883L"; break;
+                case 0x1E: known = "HMC5883L"; break;
+            }
+
+            devicesFound++;
+            if (known != NULL)
+                printf("I2C device found at 0x%02X (%s)\r\n", addr, known);
+            else
+                printf("I2C device found at 0x%02X\r\n", addr);
+        }
+    }
+
+    if (devicesFound == 0)
+        printf("No I2C devices found\r\n");
+    else
+        printf("%d I2C device(s) found\r\n", devicesFound);
+#else
+    printf("I2C is not compiled for this target\r\n");
+#endif
 }
 
 /*#ifdef USE_SERIAL_1WIRE

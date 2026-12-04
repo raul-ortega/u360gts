@@ -186,6 +186,17 @@ bool i2cRead(uint8_t addr_, uint8_t reg_, uint8_t len, uint8_t* buf)
     return !error;
 }
 
+bool i2cProbe(uint8_t addr_)
+{
+    uint8_t dummy = 0;
+
+    // Address-only style probe: reg 0xFF makes the transaction machine skip
+    // the subaddress phase, so the device only has to ACK its own address.
+    // A single dummy byte is still clocked out afterwards (ignored by sensor
+    // class devices). Used by the CLI i2c_scan command.
+    return i2cWriteBuffer(addr_, 0xFF, 1, &dummy);
+}
+
 static void i2c_er_handler(void)
 {
     // Read the I2Cx status register

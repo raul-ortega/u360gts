@@ -257,6 +257,22 @@ bool i2cRead(uint8_t addr, uint8_t reg, uint8_t len, uint8_t *buf)
     return true;
 }
 
+bool i2cProbe(uint8_t addr)
+{
+    bool ack;
+
+    /* Address-only probe: START + address + ACK check + STOP, no data phase.
+     * Used by the CLI i2c_scan command. */
+    if (!I2C_Start())
+        return false;
+
+    I2C_SendByte(addr << 1 | I2C_Direction_Transmitter);
+    ack = I2C_WaitAck();
+    I2C_Stop();
+
+    return ack;
+}
+
 uint16_t i2cGetErrorCounter(void)
 {
     // TODO maybe fix this, but since this is test code, doesn't matter.

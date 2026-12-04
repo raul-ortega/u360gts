@@ -343,4 +343,60 @@ bool i2cRead(uint8_t addr_, uint8_t reg, uint8_t len, uint8_t* buf)
     return true;
 }
 
+/* Generate a STOP condition and clear the STOP detection flag, so the
+ * peripheral is left ready for the next transaction */
+static void i2cReleaseBus(void)
+{
+    I2C_GenerateSTOP(I2Cx, ENABLE);
+
+    i2cTimeout = I2C_SHORT_TIMEOUT;
+    while (I2C_GetFlagStatus(I2Cx, I2C_ISR_STOPF) == RESET) {
+        if ((i2cTimeout--) == 0)
+            break;
+    }
+
+    if (I2C_GetFlagStatus(I2Cx, I2C_ISR_STOPF) != RESET)
+        I2C_ClearFlag(I2Cx, I2C_ICR_STOPCF);
+}
+
+bool i2cProbe(uint8_t addr_)
+{
+    if (I2Cx == NULL)
+        return false;
+
+    addr_ <<= 1;
+
+    /* Test on BUSY Flag */
+    i2cTimeout = I2C_SHORT_TIMEOUT;
+    while (I2C_GetFlagStatus(I2Cx, I2C_ISR_BUSY) != RESET) {
+        if ((i2cTimeout--) == 0) {
+            return i2cTimeoutUserCallback(I2Cx);
+        }
+    }
+
+    /* START + slave address only, no data phase: the slave must ACK its own
+     * address. Used by the CLI i2c_scan command. */
+    I2C_TransferHandling(I2Cx, addr_, 1, I2C_Reload_Mode, I2C_Generate_Start_Write);
+
+    /* Wait until TXIS flag is set (address ACKed) or NACKF (no ACK) */
+    i2cTimeout = I2C_SHORT_TIMEOUT;
+    while (I2C_GetFlagStatus(I2Cx, I2C_ISR_TXIS) == RESET) {
+        if (I2C_GetFlagStatus(I2Cx, I2C_ISR_NACKF) != RESET) {
+            /* No device ACKed at this address: clear the flag and release the bus */
+            I2C_ClearFlag(I2Cx, I2C_ICR_NACKCF);
+            i2cReleaseBus();
+            return false;
+        }
+        if ((i2cTimeout--) == 0) {
+            i2cReleaseBus();
+            return i2cTimeoutUserCallback(I2Cx);
+        }
+    }
+
+    /* Address ACKed: end the transfer with STOP without sending any data */
+    i2cReleaseBus();
+
+    return true;
+}
+
 #endif
