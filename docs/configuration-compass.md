@@ -81,6 +81,23 @@ When using an external magnetometer with a controller that already has a built-i
 
 If the magnetometer is not present/detected, it is possible that there are I2C errors. In this case, the errors will be displayed in the CLI (Command Line Interface). These errors indicate that there may be issues with the communication between the controller and the sensor, and should be addressed by checking the wiring and sensor connections.
 
+To check whether the magnetometer is responding on the I2C bus at all, use the `i2c_scan` CLI command (available since firmware 11.5.0-RC3). Enter CLI mode by sending `RRR` (three uppercase R characters) over the serial connection — in the Configurator, open the CLI tab and type `RRR` — then run:
+
+```
+# i2c_scan
+Scanning I2C bus...
+I2C device found at 0x0D (QMC5883L)
+1 I2C device(s) found
+```
+
+How to read the result:
+
+- **No devices found:** nothing responds on the bus. Check the wiring (on BLUEPILL boards the magnetometer must be on **PB10 (SCL) / PB11 (SDA)**, not PB6/PB7), the 3.3 V power supply and the pull-up resistors.
+- **A device at `0x0D` or `0x1E`:** the sensor is on the bus and is one of the chips supported by the firmware (QMC5883L / HMC5883L).
+- **A device at any other address** (e.g. `0x0C`): a device is present, but its chip is not supported by the firmware build (e.g. AK8963 inside MPU-9250 boards, LSM303, QMC5883P), so it will not be detected as a compass.
+
+The command labels the known sensor addresses automatically (`0x0C` AK8963/AK8975, `0x0D` QMC5883L, `0x1E` HMC5883L). See [CLI mode](cli-mode.md) for more details.
+
 ### Calibration
 
 u360gts locks pan servo movement if the compass is not pressent or if its not calibrated. You may calibrate the compass at home for the first time, but some times might be necesary to calibrate it again in the flight field.

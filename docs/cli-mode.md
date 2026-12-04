@@ -39,6 +39,7 @@ The `#` prompt indicates you are in CLI mode.
 | `tilt <deg>` | Move tilt servo to a specific angle (0-90) |
 | `boot mode` | Reboot into bootloader for firmware flashing |
 | `rssi` | Show RSSI status |
+| `i2c_scan` | Scan the I2C bus and list responding devices |
 
 ## Saving settings
 
@@ -47,6 +48,27 @@ Use `save` to write all changes to EEPROM and reboot the tracker. Changes are **
 ## Restoring defaults
 
 Use `defaults` to reset the EEPROM to factory defaults and reboot. All custom settings will be lost.
+
+## I2C bus scan
+
+The `i2c_scan` command probes every I2C address in the range 0x03-0x77 and lists the devices that respond (ACK) on the bus. It is useful to check that a magnetometer (or any other I2C sensor) is correctly wired and powered:
+
+```
+# i2c_scan
+Scanning I2C bus...
+I2C device found at 0x0D (QMC5883L)
+1 I2C device(s) found
+```
+
+Known sensor addresses are labelled automatically:
+
+| Address | Chip |
+|---|---|
+| `0x0C` | AK8963/AK8975 |
+| `0x0D` | QMC5883L |
+| `0x1E` | HMC5883L |
+
+If no devices are found, check the wiring, the power supply and the I2C pull-up resistors (see [compass configuration](configuration-compass.md) and [wiring schematics](install-wiring-schematics.md)).
 
 ## Features
 
