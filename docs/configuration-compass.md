@@ -18,6 +18,8 @@ u360gts firmware can detect the compass. To check if the compass of your board (
 
 Take a look to [wiring schematics](install-wiring-schematics.md) to get more information about how to connect an external mag.
 
+On **BLUEPILL** boards the external magnetometer must be connected to **PB10 (SCL)** and **PB11 (SDA)** (I2C2); see the Bluepill section of the [wiring schematics](install-wiring-schematics.md) for details, including pull-up and chip-compatibility notes. The `i2c_scan` CLI command helps verify that the sensor is responding on the bus.
+
 
 ## Configuration
 
