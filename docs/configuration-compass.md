@@ -53,9 +53,9 @@ For a controller configured as BLUEPILL, the system follows a similar detection 
 
 2. **HMC5883:** If the QMC5883L is not available, this sensor is selected if present.
 
-3. **AK8975:** If the two previous sensors are not available, this sensor is selected if present.
+3. **No sensor detected:** If none of the sensors are present, the system will proceed without a MAG sensor.
 
-4. **No sensor detected:** If none of the sensors are present, the system will proceed without a MAG sensor.
+Note: unlike SPRACINGF3, the BLUEPILL build does not include support for the AK8975 sensor (`USE_MAG_AK8975` is not defined for this target), so only QMC5883L and HMC5883 are detected on BLUEPILL boards.
 
 ### Manual Configuration
 
