@@ -151,7 +151,7 @@ void updateProtocolDetection(void);
 void protocolInit(uint16_t protocol);
 void trackingInit(void);
 void telemetryPortInit(void);
-void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep);
+void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep, bool save);
 void calcTelemetryFrequency(void);
 uint8_t filterTiltAngle(uint8_t target);
 void servosInit(void);
@@ -174,6 +174,13 @@ unsigned long calib_timer;
 //HOME
 unsigned long home_timer;
 unsigned long home_timer_reset;
+// Continuous home update throttling (issue #138): persist the home to flash
+// only when it moved more than CONTINUOUS_HOME_SAVE_DELTA (1e-6 degrees,
+// ~5 m) and at most once per CONTINUOUS_HOME_SAVE_INTERVAL_MS, otherwise the
+// config flash page would be erased and reprogrammed at loop rate
+#define CONTINUOUS_HOME_SAVE_DELTA 50
+#define CONTINUOUS_HOME_SAVE_INTERVAL_MS 5000
+unsigned long lastContinuousHomeSave = 0;
 
 //PID stuff
 long Error[11];
@@ -747,12 +754,12 @@ void setHomeByLastSaved(positionVector_t *tracker) {
 
 }
 
-void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep) {
+void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep, bool save) {
   tracker->lat = lat;
   tracker->lon = lon;
   tracker->alt = alt;
 
-  setTelemetryHome(lat,lon,alt, true);
+  setTelemetryHome(lat,lon,alt, save);
 
   if(feature(FEATURE_DEBUG)) {
 	  tracker->lat = 47403583; tracker->lon = 8535850; tracker->alt = 474;
@@ -1073,7 +1080,7 @@ void updateSetHomeButton(void){
 						setHomeByTelemetry(&trackerPosition, &targetPosition);
 					// By local GPS because telemetry hasn't got enought sats and we don't want wait more time.
 					else if(!homeSet && couldLolcalGpsSetHome(true)){
-						setHomeByLocalGps(&trackerPosition,GPS_coord[LAT]/10,GPS_coord[LON]/10,GPS_altitude,false,true);
+						setHomeByLocalGps(&trackerPosition,GPS_coord[LAT]/10,GPS_coord[LON]/10,GPS_altitude,false,true,true);
 					}
 				// RESET HOME
 				} else if (homeButtonCurrentState && (millis() - home_timer > 2000) && !PROTOCOL(TP_MFD)) {
@@ -1127,14 +1134,25 @@ void updateSetHomeByGPS(void){
 		homeReset = false;
 		home_timer_reset = 0;
 		//if((!homeSet || (homeSet && homeSet_BY_GPS)) && feature(FEATURE_GPS) && STATE(GPS_FIX) && (GPS_numSat >= masterConfig.home_min_sats)) // || GPS_numSat>3))
-		setHomeByLocalGps(&trackerPosition,GPS_coord[LAT]/10,GPS_coord[LON]/10,GPS_altitude,false,true);
+		setHomeByLocalGps(&trackerPosition,GPS_coord[LAT]/10,GPS_coord[LON]/10,GPS_altitude,false,true,true);
 		if(masterConfig.gpsConfig.homeBeeper)
 			  beeper(BEEPER_ARMING_GPS_FIX);
 	} else if(!homeSet && couldLolcalGpsSetHome(false)) {
 		homeReset = true;
 		home_timer_reset = 0;
 	} else if(masterConfig.update_home_by_local_gps == 1 && homeSet && couldLolcalGpsSetHome(false)){
-		setHomeByLocalGps(&trackerPosition,GPS_coord[LAT]/10,GPS_coord[LON]/10,GPS_altitude,true,false);
+		// Issue #138: refresh the RAM home values on every iteration, but
+		// only persist to flash when the position actually moved (more than
+		// CONTINUOUS_HOME_SAVE_DELTA) and at most once per
+		// CONTINUOUS_HOME_SAVE_INTERVAL_MS
+		int32_t newLat = GPS_coord[LAT]/10;
+		int32_t newLon = GPS_coord[LON]/10;
+		bool save = (millis() - lastContinuousHomeSave >= CONTINUOUS_HOME_SAVE_INTERVAL_MS) &&
+			(abs(newLat - masterConfig.home_lat) > CONTINUOUS_HOME_SAVE_DELTA ||
+			 abs(newLon - masterConfig.home_lon) > CONTINUOUS_HOME_SAVE_DELTA);
+		setHomeByLocalGps(&trackerPosition,newLat,newLon,GPS_altitude,true,false,save);
+		if(save)
+			lastContinuousHomeSave = millis();
 	} else if(!homeSet && couldTelemetrySetHome()){
 		setHomeByTelemetry(&trackerPosition, &targetPosition);
 		if(masterConfig.gpsConfig.homeBeeper)

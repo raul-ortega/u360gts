@@ -61,6 +61,10 @@ The home position will only update when:
 - GPS has a 3D fix
 - At least `gps_min_sats` satellites are visible
 
+The position is refreshed in memory on every GPS update, but it is persisted
+to flash only when it has moved more than ~5 m and at most once every 5 s,
+to avoid wearing out the configuration flash page.
+
 ## Auto home setting
 
 The local GPS can automatically set the HOME position:
