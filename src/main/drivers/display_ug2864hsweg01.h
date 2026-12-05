@@ -35,6 +35,7 @@
 #define VERTICAL_BARGRAPH_CHARACTER_COUNT 7
 
 bool ug2864hsweg01InitI2C(void);
+void ug2864hsweg01SetOledType(uint8_t oled_type);  // 0 = SSD1306 (default), 1 = SH-1106/SSH1106
 
 void i2c_OLED_set_xy(uint8_t col, uint8_t row);
 void i2c_OLED_set_line(uint8_t row);

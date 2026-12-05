@@ -1327,9 +1327,10 @@ void displaySetPage(pageId_e pageId)
     pageState.pageFlags |= PAGE_STATE_FLAG_FORCE_PAGE_CHANGE;
 }
 
-void displayInit(rxConfig_t *rxConfigToUse,uint16_t telemetry_protocol)
+void displayInit(rxConfig_t *rxConfigToUse,uint16_t telemetry_protocol, uint8_t oled_type)
 {
     delay(200);
+    ug2864hsweg01SetOledType(oled_type);
     resetDisplay();
     delay(200);
 
