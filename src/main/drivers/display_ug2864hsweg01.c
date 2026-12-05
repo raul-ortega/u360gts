@@ -181,7 +181,7 @@ static const uint8_t multiWiiFont[][5] = { // Refer to "Times New Roman" Font Da
 
 static uint8_t oled_cmd_control = OLED_SSD1306_CMD_CONTROL;
 static uint8_t oled_column_offset = 0;     // GDDRAM column offset (SH-1106: 2)
-static uint16_t oled_clear_length = 1024;  // GDDRAM bytes cleared (SH-1106: 132*8)
+static uint8_t oled_ram_columns = 128;     // GDDRAM columns (SH-1106: 132)
 
 void ug2864hsweg01SetOledType(uint8_t oled_type)
 {
@@ -189,12 +189,12 @@ void ug2864hsweg01SetOledType(uint8_t oled_type)
         // SH-1106 / SSH1106 (1.3" 128x64 modules)
         oled_cmd_control = OLED_SH1106_CMD_CONTROL;
         oled_column_offset = 2;
-        oled_clear_length = 132 * 8; // full 132-column GDDRAM, all 8 pages
+        oled_ram_columns = 132;
     } else {
         // SSD1306 (default)
         oled_cmd_control = OLED_SSD1306_CMD_CONTROL;
         oled_column_offset = 0;
-        oled_clear_length = 128 * 8;
+        oled_ram_columns = 128;
     }
 }
 
@@ -238,17 +238,22 @@ bool i2c_OLED_send_byte(uint8_t val)
 
 void i2c_OLED_clear_display(void)
 {
+    uint8_t page;
+
     i2c_OLED_send_cmd(0xa6);              // Set Normal Display
     i2c_OLED_send_cmd(0xae);              // Display OFF
-    i2c_OLED_send_cmd(0x20);              // Set Memory Addressing Mode
-    i2c_OLED_send_cmd(0x00);              // Set Memory Addressing Mode to Horizontal addressing mode
-    i2c_OLED_send_cmd(0xb0);              // set page address to 0
-    i2c_OLED_send_cmd(0x40);              // Display start line register to 0
-    i2c_OLED_send_cmd(0);                 // Set low col address to 0
-    i2c_OLED_send_cmd(0x10);              // Set high col address to 0
-    for(uint16_t i = 0; i < oled_clear_length; i++) {  // fill the display's RAM with graphic... 128*64 pixel picture (SH-1106: 132 columns)
-        i2c_OLED_send_byte(0x00);  // clear
+
+    // Clear per-page so both SSD1306 and SH-1106 behave correctly even if
+    // the controller ignores horizontal addressing mode commands.
+    for (page = 0; page < (SCREEN_HEIGHT / 8); page++) {
+        i2c_OLED_send_cmd(0xb0 + page);
+        i2c_OLED_send_cmd(0x00 + (oled_column_offset & 0x0f));
+        i2c_OLED_send_cmd(0x10 + ((oled_column_offset >> 4) & 0x0f));
+        for (uint16_t i = 0; i < oled_ram_columns; i++) {
+            i2c_OLED_send_byte(0x00);
+        }
     }
+
     i2c_OLED_send_cmd(0x81);              // Setup CONTRAST CONTROL, following byte is the contrast Value... always a 2 byte instruction
     i2c_OLED_send_cmd(200);               // Here you can set the brightness 1 = dull, 255 is very bright
     i2c_OLED_send_cmd(0xaf);              // display on
@@ -256,12 +261,15 @@ void i2c_OLED_clear_display(void)
 
 void i2c_OLED_clear_display_quick(void)
 {
-    i2c_OLED_send_cmd(0xb0);              // set page address to 0
-    i2c_OLED_send_cmd(0x40);              // Display start line register to 0
-    i2c_OLED_send_cmd(0);                 // Set low col address to 0
-    i2c_OLED_send_cmd(0x10);              // Set high col address to 0
-    for(uint16_t i = 0; i < oled_clear_length; i++) {      // fill the display's RAM with graphic... 128*64 pixel picture (SH-1106: 132 columns)
-        i2c_OLED_send_byte(0x00);  // clear
+    uint8_t page;
+
+    for (page = 0; page < (SCREEN_HEIGHT / 8); page++) {
+        i2c_OLED_send_cmd(0xb0 + page);
+        i2c_OLED_send_cmd(0x00 + (oled_column_offset & 0x0f));
+        i2c_OLED_send_cmd(0x10 + ((oled_column_offset >> 4) & 0x0f));
+        for (uint16_t i = 0; i < oled_ram_columns; i++) {
+            i2c_OLED_send_byte(0x00);
+        }
     }
 }
 
