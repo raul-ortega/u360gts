@@ -24,6 +24,7 @@
 #include "telemetry.h"
 #include "TinyGPS.h"
 #include "protocol_detection.h"
+#include "telemetry/forward.h"
 
 int32_t telemetry_lat = 0;
 int32_t telemetry_lon = 0;

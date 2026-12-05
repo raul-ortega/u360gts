@@ -108,7 +108,7 @@ void telemetryProcess(rxConfig_t *rxConfig, uint16_t deadband3d_throttle)
     handleNMEATelemetry();
     handleLtmTelemetry();
     handlePOSESTTelemetry();
-    handleForwardTelemetry();
+    handleForwardTelemetry(rxConfig, deadband3d_throttle);
 }
 
 #endif
