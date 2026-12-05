@@ -86,6 +86,10 @@
 
 #include "tracker/telemetry.h"
 
+// Aircraft battery voltage (0.01V steps) decoded from the incoming
+// CRSF/ELRS telemetry (tracker/crossfire.c); 0 when not available
+extern int16_t telemetry_voltage;
+
 #define TELEMETRY_LTM_INITIAL_PORT_MODE MODE_TX
 #define LTM_CYCLETIME   100
 
@@ -187,7 +191,13 @@ static void ltm_sframe(void)
     //uint16_t rssi = 0;
 
     ltm_initialise_packet('S');
-    ltm_serialise_16(vbat * 100);    //vbat converted to mv
+    // Relay the aircraft battery voltage decoded from the incoming telemetry
+    // (CRSF/ELRS battery sensor, 0.01V steps) when available, instead of the
+    // tracker's own battery measurement (issue #90)
+    if (telemetry_voltage > 0)
+        ltm_serialise_16((uint16_t)(telemetry_voltage * 10)); // 0.01V converted to mV
+    else
+        ltm_serialise_16(vbat * 100);    // tracker vbat (0.1V) converted to mV
     ltm_serialise_16(0);             //  current, not implemented
     ltm_serialise_8((uint8_t)((rssi * 254) / 1023));        // scaled RSSI (uchar)
     ltm_serialise_8(0);              // no airspeed
