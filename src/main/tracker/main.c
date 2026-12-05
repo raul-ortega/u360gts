@@ -152,6 +152,7 @@ void protocolInit(uint16_t protocol);
 void trackingInit(void);
 void telemetryPortInit(void);
 void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep, bool save);
+void setPanInverted(bool invert);
 void calcTelemetryFrequency(void);
 uint8_t filterTiltAngle(uint8_t target);
 void servosInit(void);
@@ -1753,4 +1754,17 @@ void servosInit(void)
 {
 	pwmWriteServo(masterConfig.pan_pin, masterConfig.pan0);
 	pwmWriteServo(masterConfig.tilt_pin, masterConfig.tilt0);
+}
+
+// called by compass.c, keep masterConfig updates in main.c
+void setPanInverted(bool invert)
+{
+	if (invert) {
+		masterConfig.pan_inverted = 1;
+		printf("Set pan_inverted=1\n");
+	}
+	else {
+		masterConfig.pan_inverted = 0;
+		printf("Set pan_inverted=0\n");
+	}
 }

@@ -877,9 +877,16 @@ void showTelemetryPage(void){
     } else {
     	//
     }
-    char altSgn = (targetPosition.alt < 0) ? '-' : '\0';
-    targetPosition.alt = (targetPosition.alt < 0)? -1 * targetPosition.alt : targetPosition.alt;
-    tfp_sprintf(lineBuffer, "Alt:%s%d Dis: %d  ", altSgn,targetPosition.alt,targetPosition.distance);
+	// Correctly render targetPosition.alt
+	// note in main.c void calcTilt(void) we constrain targetPosition.alt >= trackerPosition.alt
+    if (targetPosition.alt < 0)
+	{
+		tfp_sprintf(lineBuffer, "Alt:-%d Dis: %d  ",-1 * targetPosition.alt,targetPosition.distance);
+	}
+	else
+	{
+		tfp_sprintf(lineBuffer, "Alt:%d Dis: %d  ",targetPosition.alt,targetPosition.distance);
+	}
     padLineBuffer();
     i2c_OLED_set_line(rowIndex++);
     i2c_OLED_send_string(lineBuffer);

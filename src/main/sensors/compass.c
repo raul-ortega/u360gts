@@ -87,6 +87,8 @@ extern uint16_t pwmPan0;
 extern uint16_t pwmPanCalibrationPulse;
 extern uint8_t  cliMode;
 
+extern void setPanInverted(bool invert); // main.c
+
 //extern float    Rollt;  // in flight/imu.h
 //extern float    Pitcht;  // in flight/imu.h
 
@@ -154,14 +156,15 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 	
 	static struct   magProcessing mp[MAG_SAMPLES];
     static struct   magADCPoint point;
-	static float 	sum_vec_angle =0;	
+	static float 	sum_vec_angle =0;
+    static float    signed_sum_vec_angle=0;	// detect rotation direction
 	
 	static float    vec_angle_p01=0;
 	static float    vec_angle_p12=0;
 	static float    delta_angle=0;
+	static float 	signed_delta_angle=0; // detect rotation direction
     static float    dist=0;
 
-	
 	//static uint8_t  evSet=0;   // EigenValues set indicator
 	//static float    Xhd; // temp hack
 	//static float    Yhd;
@@ -200,6 +203,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 			adc_sample = 0;
 			evSample = 0;
 			sum_vec_angle = 0;
+			signed_sum_vec_angle = 0;
 			//evSet = 0;		// clear eigen values state
 			softIron[0][0] = 1.0f;  
 			softIron[0][1] = 0.0f;
@@ -304,21 +308,27 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				dist = sqrtf( powf(point.x[2]-point.x[1],2) + powf(point.y[2]-point.y[1],2) );
                 npf_snprintf(buf, sizeof(buf), "%f",dist);
 				printf(" dist=%s,", buf); // distance between p1 and p2
-				
 				//printf(" dist=%f\n", dist );
+				
                 // could use - atan2(sin(x-y), cos(x-y))
+				// delta angle always positive, regardless of spin direction
                 delta_angle = 180.0f - fabsf(fmodf(fabsf(vec_angle_p01 - vec_angle_p12), 360.0f) - 180.0f);
 				//printf("Delta Angle=%f,", delta_angle );
                 npf_snprintf(buf, sizeof(buf),"%f",delta_angle);
-				printf(" da=%s\n", buf); // delta angle
+				printf(" da=%s", buf); // delta angle
 				//printf(" using Vector Angle p01 =%f\n", vec_angle_p01);
+				
+                signed_delta_angle = fmodf(vec_angle_p01 - vec_angle_p12 + 540.0f, 360.0f) - 180.0f;
+                npf_snprintf(buf, sizeof(buf),"%f",signed_delta_angle);
+				printf(" sda=%s\n", buf); // signed delta angle
               
                 // greater than threshold angle and greater than a threshold distance to avoid noise
                 if ( delta_angle  > MAG_ANGLE_THRESHOLD && dist > MAG_DISTANCE_THRESHOLD )
                 {
 					// start to accrue angle after sample zero
                     if ( evSample > 0 ) {
-					sum_vec_angle += delta_angle;
+						sum_vec_angle += delta_angle;
+						signed_sum_vec_angle += signed_delta_angle;
 					}
                     //printf("  Triggered > n degrees with\n");
                     //printf("  Vector Angle p01 =%f\n", vec_angle_p01);
@@ -341,8 +351,10 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 					// print sample capture
 				    printf("evSample=%d,", evSample);
 					npf_snprintf(buf, sizeof(buf), "%f",sum_vec_angle);
-				    printf("sum_vec_angle=%s\n", buf);
-
+				    printf("sum_vec_angle=%s,", buf);
+					npf_snprintf(buf, sizeof(buf), "%f",signed_sum_vec_angle);
+				    printf("signed_sum_vec_angle=%s\n", buf);
+					
 					evSample++;
                 }
             } 
@@ -599,9 +611,27 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				  sd2 = sqrtf(sum_diff2/((float)samples-1));  //(MAG_SAMPLES-1));
 				  // log standard deviaton before and after
 				  printf("Raw STD=%d Corrected STD=%d\n",(int)roundf(sd1*1000),(int)roundf(sd2*1000));				  
-					  	  		  
-				  // 10 second hold time
-				  notifyUpdateAt = currentTime + 10000000;
+					
+				  // Aug 2026 - if calibration matrix made it worse, then reset
+			      if ( sd2 >= sd1 )
+				  {
+				  softIron[0][0] = 1.0f;  
+			      softIron[0][1] = 0.0f;
+			      softIron[1][0] = 0.0f;
+			      softIron[1][1] = 1.0f;				  
+				  }	
+				  
+				  // should rotate anti-clockwise (positive) during calibration
+				  // direction critical for PID and noPID code
+				  if (signed_sum_vec_angle < 0.0f) {
+				      setPanInverted(true);  // reverse clockwise spin
+				  } 
+				  else {
+					  setPanInverted(false); // ensure its off
+				  }
+										
+				  // 12 seconds hold time
+				  notifyUpdateAt = currentTime + 12000000;
 				  displayShowFixedPage(PAGE_CALIBRATING_MAG_SUCCESS);
 				  DISABLE_PROTOCOL(TP_CALIBRATING_MAG);
 				  // reset hardware
@@ -617,7 +647,6 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 					calib_rotation=(uint16_t)sum_vec_angle;
 					displayShowFixedPage(PAGE_CALIBRATING_MAG_FAILED);			
 					DISABLE_PROTOCOL(TP_CALIBRATING_MAG);
-					// reset hardware
 				    pwmWriteServo(pwmPanPin, pwmPan0);
 				    saveConfigAndNotify();
 				}
