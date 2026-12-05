@@ -543,7 +543,7 @@ void showRxPage(void)
 }
 
 // Bitmap format: RLE, 128 width, vertical orientation, MSB first, 8 pixel/byte, size included, compressed.
-static void renderRLEBitmap(uint8_t *bitmap)
+static void renderRLEBitmap(uint8_t *bitmap, uint8_t startLine)
 {
     uint8_t data = 0, count = 0;
     uint16_t i;
@@ -552,6 +552,11 @@ static void renderRLEBitmap(uint8_t *bitmap)
     uint8_t height = *bitmap;
     bitmap++;
     uint16_t bitmapSize = (width * height) / 8;
+    uint8_t currentLine = 0;
+    uint8_t currentColumn = 0;
+
+    i2c_OLED_set_line(startLine);
+
     for (i = 0; i < bitmapSize; i++) {
         if (count == 0) {
             data = *bitmap;
@@ -566,15 +571,25 @@ static void renderRLEBitmap(uint8_t *bitmap)
             }
         }
         count--;
+
+        // Move to the next display line explicitly instead of relying on the
+        // controller's horizontal auto-increment wrapping, which is not
+        // reliable across SSD1306/SH-1106 modules.
+        if (currentColumn >= width) {
+            currentColumn = 0;
+            currentLine++;
+            i2c_OLED_set_line(startLine + currentLine);
+        }
+
         i2c_OLED_send_byte(data);
+        currentColumn++;
     }
 }
 
 void showWelcomePage(void)
 {
     // Draw the logo
-    i2c_OLED_set_line(2);
-    renderRLEBitmap(u360gts_logo);
+    renderRLEBitmap(u360gts_logo, 2);
 
     // Draw the rest of the text around it
     uint8_t rowIndex = 0;
