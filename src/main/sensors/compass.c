@@ -225,6 +225,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 			// display
 			if(cliMode) {
 			    displayShowFixedPage(PAGE_CLI_MODE);
+			    notifyUpdateAt = 0;
 			}
 			  else {
 				displayResetPageCycling();   // page 1 - telemetry
