@@ -826,12 +826,16 @@ static bool isEEPROMContentValid(void)
     if (EEPROM_CONF_VERSION != temp->version)
         return false;
 
-    // check size and magic numbers
-    if (temp->size != sizeof(master_t) || temp->magic_be != 0xBE || temp->magic_ef != 0xEF)
+    // check size and magic numbers. Configs written by older firmware versions
+    // (smaller master_t) are accepted: parameters appended at the end of the
+    // struct by newer firmware are zero-filled (factory defaults) after loading.
+    // Larger configs (newer firmware) are rejected.
+    if (temp->size > sizeof(master_t) || temp->magic_be != 0xBE || temp->magic_ef != 0xEF)
         return false;
 
-    // verify integrity of temporary copy
-    checksum = calculateChecksum((const uint8_t *) temp, sizeof(master_t));
+    // verify integrity of temporary copy, over the stored size so that older
+    // configs are validated against the checksum they were written with
+    checksum = calculateChecksum((const uint8_t *) temp, temp->size);
     if (checksum != 0)
         return false;
 
@@ -1038,8 +1042,14 @@ void readEEPROM(void)
 
     suspendRxSignal();
 
-    // Read flash
-    memcpy(&masterConfig, (char *) CONFIG_START_FLASH_ADDRESS, sizeof(master_t));
+    // Read flash. Configs written by older firmware versions (smaller master_t)
+    // are accepted by isEEPROMContentValid: copy only the stored bytes and
+    // zero-fill the rest, so parameters appended by newer firmware get their
+    // factory defaults (0).
+    uint16_t storedSize = ((const master_t *) CONFIG_START_FLASH_ADDRESS)->size;
+    memcpy(&masterConfig, (char *) CONFIG_START_FLASH_ADDRESS, storedSize);
+    if (storedSize < sizeof(master_t))
+        memset((uint8_t *) &masterConfig + storedSize, 0, sizeof(master_t) - storedSize);
 
     if (masterConfig.current_profile_index > MAX_PROFILE_COUNT - 1) // sanity check
         masterConfig.current_profile_index = 0;

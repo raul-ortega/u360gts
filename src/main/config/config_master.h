@@ -155,6 +155,7 @@ typedef struct master_t {
 	int32_t home_lat;
 	int32_t home_lon;
 	int16_t home_alt;
+	uint8_t oled_type;                            // OLED controller: 0 = SSD1306 (default), 1 = SH-1106/SSH1106 (1.3" modules)
 } master_t;
 
 extern master_t masterConfig;
