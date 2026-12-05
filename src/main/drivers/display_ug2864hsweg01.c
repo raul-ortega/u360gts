@@ -170,9 +170,65 @@ static const uint8_t multiWiiFont[][5] = { // Refer to "Times New Roman" Font Da
 
 #define OLED_address   0x3C     // OLED at address 0x3C in 7bit
 
+// OLED controller selection (see ug2864hsweg01SetOledType):
+// SSD1306 (0.96"/1.3" 128x64 modules) vs SH-1106/SSH1106 (1.3" modules).
+// The SH-1106 has a 132-column GDDRAM with the 128x64 panel wired to
+// SEG2..SEG129, so writes need a +2 column offset, its command control byte
+// is 0x00 instead of 0x80, and it uses 0xD5 (not 0xD4) for the clock divide
+// ratio. Support restored from PR #136 (shipped in 11.3.0-RC1/11.4.0-RC1).
+#define OLED_SSD1306_CMD_CONTROL 0x80
+#define OLED_SH1106_CMD_CONTROL  0x00
+
+static uint8_t oled_cmd_control = OLED_SSD1306_CMD_CONTROL;
+static uint8_t oled_column_offset = 0;     // GDDRAM column offset (SH-1106: 2)
+static uint8_t oled_ram_columns = 128;     // GDDRAM columns (SH-1106: 132)
+
+void ug2864hsweg01SetOledType(uint8_t oled_type)
+{
+    if (oled_type == 1) {
+        // SH-1106 / SSH1106 (1.3" 128x64 modules)
+        oled_cmd_control = OLED_SH1106_CMD_CONTROL;
+        oled_column_offset = 2;
+        oled_ram_columns = 132;
+    } else {
+        // SSD1306 (default)
+        oled_cmd_control = OLED_SSD1306_CMD_CONTROL;
+        oled_column_offset = 0;
+        oled_ram_columns = 128;
+    }
+}
+
+// SH-1106/SSH1106 initialization sequence (from PR #136, tested on 1.3" modules).
+static const uint8_t SH1106_init_sequence[] = {
+    0xD5, // Set Display Clock Divide Ratio / OSC Frequency
+    0x80, // Display Clock Divide Ratio / OSC Frequency
+    0xA8, // Set Multiplex Ratio
+    0x3F, // Multiplex Ratio for 128x64 (64-1)
+    0xD3, // Set Display Offset
+    0x00, // Display Offset
+    0x00, // Set Display Start Line
+    0x8D, // Set Charge Pump
+    0x14, // Charge Pump (0x10 External, 0x14 Internal DC/DC)
+    0x20, // Set Memory Addressing Mode
+    0x00, // Horizontal addressing mode
+    0xA1, // Set Segment Re-Map (ignored by SH-1106, sent for compatibility)
+    0xC8, // Set Com Output Scan Direction (ignored by SH-1106, sent for compatibility)
+    0xDA, // Set COM Hardware Configuration
+    0x12, // COM Hardware Configuration
+    0x81, // Set Contrast
+    0xCF, // Contrast
+    0xD9, // Set Pre-Charge Period
+    0xF1, // Set Pre-Charge Period (0x22 External, 0xF1 Internal)
+    0xDB, // Set VCOMH Deselect Level
+    0x40, // VCOMH Deselect Level
+    0xA4, // Set all pixels OFF (display RAM content)
+    0xA6, // Set display not inverted
+    0xAF  // Set display On
+};
+
 static bool i2c_OLED_send_cmd(uint8_t command)
 {
-    return i2cWrite(OLED_address, 0x80, command);
+    return i2cWrite(OLED_address, oled_cmd_control, command);
 }
 
 bool i2c_OLED_send_byte(uint8_t val)
@@ -182,17 +238,22 @@ bool i2c_OLED_send_byte(uint8_t val)
 
 void i2c_OLED_clear_display(void)
 {
+    uint8_t page;
+
     i2c_OLED_send_cmd(0xa6);              // Set Normal Display
     i2c_OLED_send_cmd(0xae);              // Display OFF
-    i2c_OLED_send_cmd(0x20);              // Set Memory Addressing Mode
-    i2c_OLED_send_cmd(0x00);              // Set Memory Addressing Mode to Horizontal addressing mode
-    i2c_OLED_send_cmd(0xb0);              // set page address to 0
-    i2c_OLED_send_cmd(0x40);              // Display start line register to 0
-    i2c_OLED_send_cmd(0);                 // Set low col address to 0
-    i2c_OLED_send_cmd(0x10);              // Set high col address to 0
-    for(uint16_t i = 0; i < 1024; i++) {  // fill the display's RAM with graphic... 128*64 pixel picture
-        i2c_OLED_send_byte(0x00);  // clear
+
+    // Clear per-page so both SSD1306 and SH-1106 behave correctly even if
+    // the controller ignores horizontal addressing mode commands.
+    for (page = 0; page < (SCREEN_HEIGHT / 8); page++) {
+        i2c_OLED_send_cmd(0xb0 + page);
+        i2c_OLED_send_cmd(0x00 + (oled_column_offset & 0x0f));
+        i2c_OLED_send_cmd(0x10 + ((oled_column_offset >> 4) & 0x0f));
+        for (uint16_t i = 0; i < oled_ram_columns; i++) {
+            i2c_OLED_send_byte(0x00);
+        }
     }
+
     i2c_OLED_send_cmd(0x81);              // Setup CONTRAST CONTROL, following byte is the contrast Value... always a 2 byte instruction
     i2c_OLED_send_cmd(200);               // Here you can set the brightness 1 = dull, 255 is very bright
     i2c_OLED_send_cmd(0xaf);              // display on
@@ -200,26 +261,30 @@ void i2c_OLED_clear_display(void)
 
 void i2c_OLED_clear_display_quick(void)
 {
-    i2c_OLED_send_cmd(0xb0);              // set page address to 0
-    i2c_OLED_send_cmd(0x40);              // Display start line register to 0
-    i2c_OLED_send_cmd(0);                 // Set low col address to 0
-    i2c_OLED_send_cmd(0x10);              // Set high col address to 0
-    for(uint16_t i = 0; i < 1024; i++) {      // fill the display's RAM with graphic... 128*64 pixel picture
-        i2c_OLED_send_byte(0x00);  // clear
+    uint8_t page;
+
+    for (page = 0; page < (SCREEN_HEIGHT / 8); page++) {
+        i2c_OLED_send_cmd(0xb0 + page);
+        i2c_OLED_send_cmd(0x00 + (oled_column_offset & 0x0f));
+        i2c_OLED_send_cmd(0x10 + ((oled_column_offset >> 4) & 0x0f));
+        for (uint16_t i = 0; i < oled_ram_columns; i++) {
+            i2c_OLED_send_byte(0x00);
+        }
     }
 }
 
 void i2c_OLED_set_xy(uint8_t col, uint8_t row)
 {
+    int x = (CHARACTER_WIDTH_TOTAL * col) + oled_column_offset;
     i2c_OLED_send_cmd(0xb0 + row);                      //set page address
-    i2c_OLED_send_cmd(0x00 + ((CHARACTER_WIDTH_TOTAL * col) & 0x0f));         //set low col address
-    i2c_OLED_send_cmd(0x10 + (((CHARACTER_WIDTH_TOTAL * col) >> 4) & 0x0f));  //set high col address
+    i2c_OLED_send_cmd(0x00 + (x & 0x0f));               //set low col address
+    i2c_OLED_send_cmd(0x10 + ((x >> 4) & 0x0f));        //set high col address
 }
 
 void i2c_OLED_set_line(uint8_t row)
 {
     i2c_OLED_send_cmd(0xb0 + row); //set page address
-    i2c_OLED_send_cmd(0);          //set low col address
+    i2c_OLED_send_cmd(0x00 + oled_column_offset); //set low col address
     i2c_OLED_send_cmd(0x10);       //set high col address
 }
 
@@ -265,28 +330,36 @@ bool ug2864hsweg01InitI2C(void)
         return false;
     }
 
-    i2c_OLED_send_cmd(0xD4); // Set Display Clock Divide Ratio / OSC Frequency
-    i2c_OLED_send_cmd(0x80); // Display Clock Divide Ratio / OSC Frequency
-    i2c_OLED_send_cmd(0xA8); // Set Multiplex Ratio
-    i2c_OLED_send_cmd(0x3F); // Multiplex Ratio for 128x64 (64-1)
-    i2c_OLED_send_cmd(0xD3); // Set Display Offset
-    i2c_OLED_send_cmd(0x00); // Display Offset
-    i2c_OLED_send_cmd(0x40); // Set Display Start Line
-    i2c_OLED_send_cmd(0x8D); // Set Charge Pump
-    i2c_OLED_send_cmd(0x14); // Charge Pump (0x10 External, 0x14 Internal DC/DC)
-    i2c_OLED_send_cmd(0xA1); // Set Segment Re-Map
-    i2c_OLED_send_cmd(0xC8); // Set Com Output Scan Direction
-    i2c_OLED_send_cmd(0xDA); // Set COM Hardware Configuration
-    i2c_OLED_send_cmd(0x12); // COM Hardware Configuration
-    i2c_OLED_send_cmd(0x81); // Set Contrast
-    i2c_OLED_send_cmd(0xCF); // Contrast
-    i2c_OLED_send_cmd(0xD9); // Set Pre-Charge Period
-    i2c_OLED_send_cmd(0xF1); // Set Pre-Charge Period (0x22 External, 0xF1 Internal)
-    i2c_OLED_send_cmd(0xDB); // Set VCOMH Deselect Level
-    i2c_OLED_send_cmd(0x40); // VCOMH Deselect Level
-    i2c_OLED_send_cmd(0xA4); // Set all pixels OFF
-    i2c_OLED_send_cmd(0xA6); // Set display not inverted
-    i2c_OLED_send_cmd(0xAF); // Set display On
+    if (oled_cmd_control == OLED_SH1106_CMD_CONTROL) {
+        // SH-1106 / SSH1106
+        for (uint16_t i = 0; i < sizeof(SH1106_init_sequence); i++) {
+            i2c_OLED_send_cmd(SH1106_init_sequence[i]);
+        }
+    } else {
+        // SSD1306
+        i2c_OLED_send_cmd(0xD4); // Set Display Clock Divide Ratio / OSC Frequency
+        i2c_OLED_send_cmd(0x80); // Display Clock Divide Ratio / OSC Frequency
+        i2c_OLED_send_cmd(0xA8); // Set Multiplex Ratio
+        i2c_OLED_send_cmd(0x3F); // Multiplex Ratio for 128x64 (64-1)
+        i2c_OLED_send_cmd(0xD3); // Set Display Offset
+        i2c_OLED_send_cmd(0x00); // Display Offset
+        i2c_OLED_send_cmd(0x40); // Set Display Start Line
+        i2c_OLED_send_cmd(0x8D); // Set Charge Pump
+        i2c_OLED_send_cmd(0x14); // Charge Pump (0x10 External, 0x14 Internal DC/DC)
+        i2c_OLED_send_cmd(0xA1); // Set Segment Re-Map
+        i2c_OLED_send_cmd(0xC8); // Set Com Output Scan Direction
+        i2c_OLED_send_cmd(0xDA); // Set COM Hardware Configuration
+        i2c_OLED_send_cmd(0x12); // COM Hardware Configuration
+        i2c_OLED_send_cmd(0x81); // Set Contrast
+        i2c_OLED_send_cmd(0xCF); // Contrast
+        i2c_OLED_send_cmd(0xD9); // Set Pre-Charge Period
+        i2c_OLED_send_cmd(0xF1); // Set Pre-Charge Period (0x22 External, 0xF1 Internal)
+        i2c_OLED_send_cmd(0xDB); // Set VCOMH Deselect Level
+        i2c_OLED_send_cmd(0x40); // VCOMH Deselect Level
+        i2c_OLED_send_cmd(0xA4); // Set all pixels OFF
+        i2c_OLED_send_cmd(0xA6); // Set display not inverted
+        i2c_OLED_send_cmd(0xAF); // Set display On
+    }
 
     i2c_OLED_clear_display();
 
