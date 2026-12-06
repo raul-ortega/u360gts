@@ -837,24 +837,34 @@ void updateServoTest(void){
 }
 
 void updateReadTelemetry(void){
-	if (serialRxBytesWaiting(trackerSerial)>1){
-		uint8_t c = serialRead(trackerSerial);
+	bool rxReceived = false;
 
-		evaluateOtherData(trackerSerial,c);
+	// In CLI mode the port belongs to cliProcess(): never consume its bytes.
+	if (!cliMode) {
+		while (serialRxBytesWaiting(trackerSerial) > 0) {
+			uint8_t c = serialRead(trackerSerial);
 
-		LED0_ON;
+			evaluateOtherData(trackerSerial,c);
 
-		if(!PROTOCOL(TP_SERVOTEST) && !cliMode)
-			encodeTargetData(c);
+			if (cliMode)
+				break;	// cliEnter triggered mid-drain: the rest belongs to cliProcess()
 
-		if(!PROTOCOL(TP_SERVOTEST)) {
-			gotTelemetry = true;
-			lostTelemetry = false;
-			lostTelemetry_timer = 0;
+			rxReceived = true;
+
+			LED0_ON;
+
+			if(!PROTOCOL(TP_SERVOTEST))
+				encodeTargetData(c);
+
+			if(!PROTOCOL(TP_SERVOTEST)) {
+				gotTelemetry = true;
+				lostTelemetry = false;
+				lostTelemetry_timer = 0;
+			}
 		}
+	}
 
-
-	} else {
+	if (!rxReceived) {
 		LED0_OFF;
 		gotTelemetry = false;
 	}
