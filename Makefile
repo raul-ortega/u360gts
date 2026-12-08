@@ -50,7 +50,15 @@ $(error FLASH_SIZE not configured for target)
 endif
 endif
 
-REVISION = $(shell git rev-parse --short HEAD)
+# Short git revision stamped into the firmware. In build containers git may refuse
+# a host-mounted repo ("detected dubious ownership"), which used to yield an empty
+# revision and a "v11.5.0 ()" build number (issue #163): retry with a
+# safe.directory override, then fall back to "unknown" with a visible warning.
+REVISION := $(shell git rev-parse --short HEAD 2>/dev/null || git -c safe.directory='*' rev-parse --short HEAD 2>/dev/null)
+ifeq ($(REVISION),)
+REVISION := unknown
+$(warning Git revision unavailable - firmware will report "(unknown)" as build number)
+endif
 
 # Working directories
 ROOT		 := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
