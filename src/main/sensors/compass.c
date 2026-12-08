@@ -77,6 +77,9 @@
 #define ADC_SAMPLE_P1 5   		    // 5 adc samples to initial point 1 
 #define MAG_ANGLE_THRESHOLD 9.0f    // Mathematically should be 11 ( 360 degrees/MAG_SAMPLES )
 #define MAG_DISTANCE_THRESHOLD 10.0f // Ensures sufficient distance for accurate angle calculations
+#define MAG_GLITCH_THRESHOLD 90.0f // a direction change above this per 100 ms sample is physically impossible (>900 deg/s): bad reading or magnetic interference (issue #156)
+#define MAG_NET_ROTATION_THRESHOLD 300.0f // net (signed) rotation required for success - the absolute sum alone can be inflated by an oscillating mag vector (issue #156)
+#define MAG_FIT_WORSE_RATIO 1.5f // reject the calibration when the soft-iron correction makes the circle fit more than 1.5x worse than the raw data (issue #156)
 #define N_DECIMAL_POINTS_PRECISION (1000000)   // n = 3. Three decimal points for OLED printing
 
 mag_t mag;                   // mag access functions
@@ -149,6 +152,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 	
     static flightDynamicsTrims_t magZeroTempMin;
     static flightDynamicsTrims_t magZeroTempMax;
+    static flightDynamicsTrims_t magZeroBackup; // previous calibration, kept to restore it if the calibration fails (issue #156)
 
 	static char  	buf[100];	// for npf_snprintf()
     static uint16_t evSample;
@@ -193,6 +197,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 			tCal = nextUpdateAt;
 						
 			for (axis = 0; axis < 3; axis++) {
+				magZeroBackup.raw[axis] = magZero->raw[axis]; // keep the previous calibration to restore it on failure (issue #156)
 				magZero->raw[axis] = 0;
 				magZeroTempMin.raw[axis] = magADC[axis];
 				magZeroTempMax.raw[axis] = magADC[axis];
@@ -324,7 +329,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				printf(" sda=%s\n", buf); // signed delta angle
               
                 // greater than threshold angle and greater than a threshold distance to avoid noise
-                if ( delta_angle  > MAG_ANGLE_THRESHOLD && dist > MAG_DISTANCE_THRESHOLD )
+                if ( delta_angle  > MAG_ANGLE_THRESHOLD && delta_angle < MAG_GLITCH_THRESHOLD && dist > MAG_DISTANCE_THRESHOLD )
                 {
 					// start to accrue angle after sample zero
                     if ( evSample > 0 ) {
@@ -384,8 +389,10 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				
 				// buffer filled over at least 360 degrees
 				//if ( sum_vec_angle >= 360.0f && sum_vec_angle <= 400.0f && (MAG_SAMPLES == evSample) )	
-			    // at least 340 degrees of rotation
-			    if ( sum_vec_angle >= 340.0f )
+			    // at least 340 degrees of rotation, mainly in one direction: the absolute
+			    // sum alone can be inflated by an oscillating mag vector (bad readings or
+			    // interference), so the net signed rotation is required too (issue #156)
+			    if ( sum_vec_angle >= 340.0f && fabsf(signed_sum_vec_angle) >= MAG_NET_ROTATION_THRESHOLD )
 				{
 				// advanced calibration
 				float sum_evb11 = 0;
@@ -611,8 +618,26 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				  sd1 = sqrtf(sum_diff1/((float)samples-1));  //(MAG_SAMPLES-1));
 				  sd2 = sqrtf(sum_diff2/((float)samples-1));  //(MAG_SAMPLES-1));
 				  // log standard deviaton before and after
-				  printf("Raw STD=%d Corrected STD=%d\n",(int)roundf(sd1*1000),(int)roundf(sd2*1000));				  
+				  printf("Raw STD=%d Corrected STD=%d\n",(int)roundf(sd1*1000),(int)roundf(sd2*1000));
 					
+				  // if the correction makes the fit more than MAG_FIT_WORSE_RATIO worse,
+				  // the samples don't describe a usable circle (issue #156): reject the
+				  // whole calibration and keep the previous one instead of saving a bad magZero
+				  if ( sd2 > sd1 * MAG_FIT_WORSE_RATIO )
+				  {
+				      printf("Mag cal rejected: correction worsened the fit (Raw STD=%d Corrected STD=%d)\n",(int)roundf(sd1*1000),(int)roundf(sd2*1000));
+				      for (axis = 0; axis < 3; axis++) {
+				          magZero->raw[axis] = magZeroBackup.raw[axis];
+				      }
+				      // 4 second hold time
+				      notifyUpdateAt = currentTime + 4000000;
+				      calib_rotation=(uint16_t)sum_vec_angle;
+				      displayShowFixedPage(PAGE_CALIBRATING_MAG_FAILED);
+				      DISABLE_PROTOCOL(TP_CALIBRATING_MAG);
+				      pwmWriteServo(pwmPanPin, pwmPan0);
+				  }
+				  else
+				  {
 				  // Aug 2026 - if calibration matrix made it worse, then reset
 			      if ( sd2 >= sd1 )
 				  {
@@ -639,17 +664,22 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				  pwmWriteServo(pwmPanPin, pwmPan0);	
 				  // write to eeprom
 				  saveConfigAndNotify();
+				  } // end quality gate
 				}
 				// failed advance calibration step
 				else {
-					printf("Failed to rotated 340 degress within time period\n");
+					printf("Failed to rotate 340 degrees within time period (abs=%.0f, signed=%.0f)\n", sum_vec_angle, signed_sum_vec_angle);
 					// 4 second hold time
 					notifyUpdateAt = currentTime + 4000000;
 					calib_rotation=(uint16_t)sum_vec_angle;
 					displayShowFixedPage(PAGE_CALIBRATING_MAG_FAILED);			
 					DISABLE_PROTOCOL(TP_CALIBRATING_MAG);
 				    pwmWriteServo(pwmPanPin, pwmPan0);
-				    saveConfigAndNotify();
+				    // keep the previous calibration: restore magZero and skip the save so a
+				    // bad centre from insufficient data is not persisted (issue #156)
+				    for (axis = 0; axis < 3; axis++) {
+				        magZero->raw[axis] = magZeroBackup.raw[axis];
+				    }
 				}
 			} // end calibration calculations
 		}
