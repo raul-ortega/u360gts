@@ -77,6 +77,7 @@
 #define ADC_SAMPLE_P1 5   		    // 5 adc samples to initial point 1 
 #define MAG_ANGLE_THRESHOLD 9.0f    // Mathematically should be 11 ( 360 degrees/MAG_SAMPLES )
 #define MAG_DISTANCE_THRESHOLD 10.0f // Ensures sufficient distance for accurate angle calculations
+#define MAG_GLITCH_THRESHOLD 90.0f // a direction change above this per 100 ms sample is physically impossible (>900 deg/s): bad reading or magnetic interference (issue #156)
 #define N_DECIMAL_POINTS_PRECISION (1000000)   // n = 3. Three decimal points for OLED printing
 
 mag_t mag;                   // mag access functions
@@ -259,8 +260,11 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 		//
 		if (tCal != 0) {
 			
-			// maximum 15 seconds, or mag samples buffer full, or rotated more than 380 degrees
-			if ( ((nextUpdateAt - tCal) < 15000000) && evSample < MAG_SAMPLES && sum_vec_angle < 380.0f ) 
+			// rotate for up to 15 seconds: the sample acceptance gate below freezes
+			// the dataset once 380 degrees are accumulated or the buffer is full,
+			// while the min/max centre tracking keeps refining for the whole window
+			// (sampling window reworked per @AlexC176 in issue #156)
+			if ( (nextUpdateAt - tCal) < 15000000 )
 			{
             
 			//printf("sample %i taken with nextSampleAt=%i\n", adc_sample, nextSampleAt);
@@ -323,8 +327,11 @@ void updateCompass(flightDynamicsTrims_t *magZero)
                 npf_snprintf(buf, sizeof(buf),"%f",signed_delta_angle);
 				printf(" sda=%s\n", buf); // signed delta angle
               
-                // greater than threshold angle and greater than a threshold distance to avoid noise
-                if ( delta_angle  > MAG_ANGLE_THRESHOLD && dist > MAG_DISTANCE_THRESHOLD )
+                // greater than threshold angle and greater than a threshold distance to avoid noise;
+                // glitch deltas are rejected and acceptance stops once the buffer is full or
+                // 380 degrees are accumulated (min/max centre tracking runs either way)
+                if ( delta_angle  > MAG_ANGLE_THRESHOLD && delta_angle < MAG_GLITCH_THRESHOLD && dist > MAG_DISTANCE_THRESHOLD
+                     && evSample < MAG_SAMPLES && sum_vec_angle < 380.0f )
                 {
 					// start to accrue angle after sample zero
                     if ( evSample > 0 ) {
