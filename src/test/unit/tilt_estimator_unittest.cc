@@ -341,3 +341,111 @@ TEST_F(TiltEstimatorTest, RateGateSkipsUpdatesFasterThanInterval)
     tiltCompensationUpdate(true);
     EXPECT_GT(anglerad[AI_ROLL], 0.0f);
 }
+
+// --- tilt servo elevation compensation (issue #169 extension) ----------------
+
+// The command solves sin(cmd) + cos(cmd) * K = sin(target) with
+// K = pitch * sin(H) + roll * cos(H); check the residual of that equation.
+static float servoModelResidual(float cmdRad, float rollRad, float pitchRad,
+                                float headingRad, float targetRad)
+{
+    float K = pitchRad * sinf(headingRad) + rollRad * cosf(headingRad);
+    return sinf(cmdRad) + cosf(cmdRad) * K - sinf(targetRad);
+}
+
+TEST_F(TiltEstimatorTest, ServoCommandIsIdentityWithoutTilt)
+{
+    // anglerad zero (feature off / passthrough / no accel): the command is
+    // the target unchanged, for any elevation and azimuth
+    float headings[] = { 0.0f, 45.0f * DEG2RAD, 90.0f * DEG2RAD, 3.0f };
+    float targets[]  = { 0.0f, 10.0f * DEG2RAD, 45.0f * DEG2RAD, 90.0f * DEG2RAD };
+
+    for (unsigned i = 0; i < sizeof(headings) / sizeof(headings[0]); i++) {
+        for (unsigned j = 0; j < sizeof(targets) / sizeof(targets[0]); j++) {
+            EXPECT_NEAR(tiltServoElevationCommand(targets[j], headings[i]),
+                        targets[j], 0.001f);
+        }
+    }
+}
+
+TEST_F(TiltEstimatorTest, ServoCommandSolvesFirstOrderModel)
+{
+    // Pure roll and pure pitch: the command must solve the model equation
+    // across the whole azimuth range
+    float target = 30.0f * DEG2RAD;
+
+    anglerad[AI_ROLL] = 10.0f * DEG2RAD;
+    anglerad[AI_PITCH] = 0.0f;
+    for (float h = 0.0f; h < 6.2f; h += 0.3f) {
+        float cmd = tiltServoElevationCommand(target, h);
+        EXPECT_NEAR(servoModelResidual(cmd, anglerad[AI_ROLL], 0.0f, h, target),
+                    0.0f, 0.001f);
+    }
+
+    anglerad[AI_ROLL] = 0.0f;
+    anglerad[AI_PITCH] = -8.0f * DEG2RAD;
+    target = 60.0f * DEG2RAD;
+    for (float h = 0.0f; h < 6.2f; h += 0.3f) {
+        float cmd = tiltServoElevationCommand(target, h);
+        EXPECT_NEAR(servoModelResidual(cmd, 0.0f, anglerad[AI_PITCH], h, target),
+                    0.0f, 0.001f);
+    }
+}
+
+TEST_F(TiltEstimatorTest, ServoCommandDirectionAndBounds)
+{
+    // K > 0 (the base tilt raises the elevation): the command must be below
+    // the target; K < 0: above. First-order magnitude bound with slack for
+    // the second-order term of the exact solve (CONTRACT.md section 11.1).
+    float roll10 = 10.0f * DEG2RAD;
+    float target = 45.0f * DEG2RAD;
+
+    anglerad[AI_ROLL] = roll10;
+    anglerad[AI_PITCH] = 0.0f;
+
+    // H = 0: K = +roll10 (cos 0 = 1)
+    float cmd = tiltServoElevationCommand(target, 0.0f);
+    EXPECT_LT(cmd, target);
+    EXPECT_GT(cmd, target - roll10 - 0.02f);
+
+    // H = 180 deg: K = -roll10 (cos 180 = -1)
+    cmd = tiltServoElevationCommand(target, 180.0f * DEG2RAD);
+    EXPECT_GT(cmd, target);
+    EXPECT_LT(cmd, target + roll10 + 0.02f);
+
+    // H = 90 deg: K = 0 for a pure roll -> identity
+    EXPECT_NEAR(tiltServoElevationCommand(target, 90.0f * DEG2RAD),
+                target, 0.001f);
+}
+
+TEST_F(TiltEstimatorTest, ServoCommandFollowsEstimatorOutput)
+{
+    // Integration: roll the base 10 deg since a level reference, then the
+    // servo command must reflect the anglerad written by the estimator
+    int16_t rollX, rollY, rollZ;
+    tiltedGravity(10.0f, 0.0f, &rollX, &rollY, &rollZ);
+
+    feedStable(0, 0, ACC_1G_TEST, 5);           // reference captured at level
+    feedStable(rollX, rollY, rollZ, 30);        // base rolled 10 deg
+
+    ASSERT_GT(anglerad[AI_ROLL], 0.0f);
+    float target = 30.0f * DEG2RAD;
+    float cmd = tiltServoElevationCommand(target, 0.0f);
+    EXPECT_LT(cmd, target);                     // K = anglerad[AI_ROLL] > 0
+    EXPECT_NEAR(servoModelResidual(cmd, anglerad[AI_ROLL], anglerad[AI_PITCH],
+                                   0.0f, target), 0.0f, 0.001f);
+}
+
+TEST_F(TiltEstimatorTest, ServoCommandPassthroughWhenTiltLimitExceeded)
+{
+    // Guard 3 (passthrough beyond 30 deg) zeroes anglerad: identity command
+    feedStable(0, 0, ACC_1G_TEST, 5);           // reference captured at level
+
+    int16_t bigX, bigY, bigZ;
+    tiltedGravity(40.0f, 0.0f, &bigX, &bigY, &bigZ);    // beyond the limit
+    feedStable(bigX, bigY, bigZ, 30);
+
+    ASSERT_FLOAT_EQ(anglerad[AI_ROLL], 0.0f);
+    EXPECT_NEAR(tiltServoElevationCommand(30.0f * DEG2RAD, 1.0f),
+                30.0f * DEG2RAD, 0.001f);
+}

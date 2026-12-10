@@ -41,3 +41,15 @@ void tiltCompensationUpdate(bool enabled);
 // CALIBRATE_MAG so the constant tilt already absorbed by the mag calibration
 // (magZero + soft-iron) is not compensated twice.
 void tiltReferenceReset(void);
+
+// Tilt servo elevation command (issue #169): the tilt servo is open loop and
+// its command is interpreted in the base frame, so a tilted base shifts the
+// antenna elevation relative to the horizon. Returns the elevation command
+// (radians) that makes the actual elevation match targetElevationRad despite
+// the base tilt. headingRad is the current pointing azimuth (the tilt axis
+// rotates with the pan). Uses the same relative tilt as imuCalculateHeading()
+// (anglerad[]), so the feature guards apply identically: returns
+// targetElevationRad when the feature is off, there is no accelerometer, or
+// the estimate is in passthrough (anglerad zero). First-order model, see
+// work/firmware-169/CONTRACT.md section 11.
+float tiltServoElevationCommand(float targetElevationRad, float headingRad);

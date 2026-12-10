@@ -30,8 +30,8 @@
 // The filter and the sample-coherence guard run in integer arithmetic on the
 // accel counts (the Cortex-M3 has no FPU: every float operation is a library
 // call, and CC3D has only ~360 bytes of flash headroom); only the final
-// roll/pitch estimation uses float (atan2f/sqrtf, already linked by
-// imu.c/compass.c).
+// roll/pitch estimation and the tilt servo correction use float (atan2f/
+// sqrtf/sinf/cosf/asinf, linked via libm).
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -188,4 +188,22 @@ void tiltCompensationUpdate(bool enabled)
     // Compensate the tilt relative to the reference
     anglerad[AI_ROLL] = roll - referenceRoll;
     anglerad[AI_PITCH] = pitch - referencePitch;
+}
+
+float tiltServoElevationCommand(float targetElevationRad, float headingRad)
+{
+    // First-order elevation error introduced by the base tilt at the
+    // commanded elevation (CONTRACT.md section 11):
+    //   sin(E_actual) ~ sin(cmd) + cos(cmd) * K
+    //   K = dPitch * sin(heading) + dRoll * cos(heading)
+    // Solve sin(cmd) + K * cos(cmd) = sin(target) for cmd (exact within the
+    // first-order model; identity when K = 0, i.e. feature off or passthrough,
+    // where anglerad[] is zero):
+    //   cmd = asin(sin(target) / sqrt(1 + K^2)) - atan2(K, 1)
+    float dRoll = anglerad[AI_ROLL];
+    float dPitch = anglerad[AI_PITCH];
+
+    float K = dPitch * sinf(headingRad) + dRoll * cosf(headingRad);
+    float sinTarget = sinf(targetElevationRad);
+    return asinf(sinTarget / sqrtf(1.0f + K * K)) - atan2f(K, 1.0f);
 }

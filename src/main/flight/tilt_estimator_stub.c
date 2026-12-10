@@ -35,3 +35,9 @@ void tiltCompensationUpdate(bool enabled)
 void tiltReferenceReset(void)
 {
 }
+
+float tiltServoElevationCommand(float targetElevationRad, float headingRad)
+{
+    (void)headingRad;    // feature unavailable on this target
+    return targetElevationRad;
+}
