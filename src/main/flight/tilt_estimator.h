@@ -50,6 +50,7 @@ void tiltReferenceReset(void);
 // rotates with the pan). Uses the same relative tilt as imuCalculateHeading()
 // (anglerad[]), so the feature guards apply identically: returns
 // targetElevationRad when the feature is off, there is no accelerometer, or
-// the estimate is in passthrough (anglerad zero). First-order model, see
-// work/firmware-169/CONTRACT.md section 11.
+// the estimate is in passthrough (anglerad zero). First-order model:
+// sin(E) ~ sin(cmd) + cos(cmd) * K, with
+// K = pitch * sin(headingRad) + roll * cos(headingRad), solved for cmd.
 float tiltServoElevationCommand(float targetElevationRad, float headingRad);

@@ -193,7 +193,7 @@ void tiltCompensationUpdate(bool enabled)
 float tiltServoElevationCommand(float targetElevationRad, float headingRad)
 {
     // First-order elevation error introduced by the base tilt at the
-    // commanded elevation (CONTRACT.md section 11):
+    // commanded elevation:
     //   sin(E_actual) ~ sin(cmd) + cos(cmd) * K
     //   K = dPitch * sin(heading) + dRoll * cos(heading)
     // Solve sin(cmd) + K * cos(cmd) = sin(target) for cmd (exact within the
