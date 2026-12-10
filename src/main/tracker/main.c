@@ -89,6 +89,7 @@
 #include "flight/mixer.h"
 #include "flight/failsafe.h"
 #include "flight/navigation.h"
+#include "flight/tilt_estimator.h"
 
 #include "config/runtime_config.h"
 #include "config/config.h"
@@ -477,6 +478,11 @@ void tracker_loop(void)
 		updateProtocolDetection();
 
 		updateTargetPosition();
+
+		// Dynamic tilt compensation (issue #169): refresh the base tilt
+		// relative to the gravity reference before the heading is computed
+		// (~10 Hz internally)
+		tiltCompensationUpdate(masterConfig.tilt_compensation);
 
 		updateHeading();
 

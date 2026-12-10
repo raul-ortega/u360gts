@@ -47,6 +47,8 @@
 #include "sensors/sensors.h"
 #include "sensors/compass.h"
 
+#include "flight/tilt_estimator.h"
+
 #include "config/runtime_config.h"
 #include "config/config.h"
 
@@ -646,6 +648,10 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				  pwmWriteServo(pwmPanPin, pwmPan0);	
 				  // write to eeprom
 				  saveConfigAndNotify();
+				  // Reset the tilt compensation gravity reference (issue #169):
+				  // the mag calibration just absorbed the current constant tilt,
+				  // compensating it again would double the correction
+				  tiltReferenceReset();
 				}
 				// failed advance calibration step
 				else {
