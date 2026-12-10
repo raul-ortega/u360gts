@@ -406,6 +406,43 @@ void trackingInit(void){
 	telemetry_millis = millis();
 }
 
+// Issue #168: while a `heading` command is active, echo the current heading
+// over the serial port every 100ms so external tools (calibration scripts,
+// GUI logs) can follow the pan servo response automatically. Every `heading`
+// command (re)starts the session; it ends when the commanded heading is
+// reached (3 consecutive samples within 2 degrees) or after 10 seconds.
+void updateHeadingEcho(void)
+{
+	static uint32_t seenStartMs = 0;
+	static uint32_t lastEchoMs = 0;
+	static uint8_t arrivedCount = 0;
+
+	if (!headingEchoActive)
+		return;
+
+	if (headingEchoStartMs != seenStartMs) {	// (re)started by a `heading` command
+		seenStartMs = headingEchoStartMs;
+		arrivedCount = 0;
+	}
+
+	if (millis() - seenStartMs > 10000) {
+		headingEchoActive = 0;
+		return;
+	}
+
+	if (millis() - lastEchoMs >= 100) {
+		lastEchoMs = millis();
+		printf("HEADING: %d.%d\r\n", trackerPosition.heading / 10, trackerPosition.heading % 10);
+
+		if (calculateDeltaHeading(trackerPosition.heading, targetPosition.heading) <= 20) {
+			if (++arrivedCount >= 3)
+				headingEchoActive = 0;
+		} else {
+			arrivedCount = 0;
+		}
+	}
+}
+
 void tracker_loop(void)
 {
 
@@ -442,6 +479,8 @@ void tracker_loop(void)
 		updateTargetPosition();
 
 		updateHeading();
+
+		updateHeadingEcho();
 
 		updateMenuButton();
 

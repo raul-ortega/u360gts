@@ -93,6 +93,8 @@
 uint8_t cliMode = 0;
 uint16_t SERVOTEST_HEADING = 0;
 uint8_t SERVOTEST_TILT = 0;
+uint8_t headingEchoActive = 0;	// (re)started by every `heading` command; consumed in tracker_loop()
+uint32_t headingEchoStartMs = 0;
 
 #ifdef USE_CLI
 
@@ -1853,6 +1855,7 @@ void cliEnter(serialPort_t *serialPort)
 static void cliExit(char *cmdline)
 {
 	DISABLE_PROTOCOL(TP_SERVOTEST);
+	headingEchoActive = 0;	// issue #168: stop the periodic heading echo
 	ENABLE_PROTOCOL(masterConfig.telemetry_protocol);
 
     UNUSED(cmdline);
@@ -2567,6 +2570,8 @@ static void cliMovePanServo(char *cmdline)
 			printf("Moving pan servo to %u deg.\r\n", degrees);
 			SERVOTEST_HEADING=degrees;
 			ENABLE_SERVO(SERVOPAN_MOVE);
+			headingEchoActive = 1;	// issue #168: echo the heading while the tracker moves to it
+			headingEchoStartMs = millis();
     	}
     	else {
     		printf("Angle %u is out of range.\r\n",degrees);

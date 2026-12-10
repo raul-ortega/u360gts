@@ -35,7 +35,7 @@ The `#` prompt indicates you are in CLI mode.
 | `version` | Show firmware version |
 | `calibrate mag` | Start magnetometer calibration |
 | `calibrate pan` | Start pan servo calibration |
-| `heading <deg>` | Move pan servo to a specific angle (0-360) |
+| `heading <deg>` | Move pan servo to a specific angle (0-360). While the tracker moves to it, the current heading is echoed every 100 ms as `HEADING: <deg>` until the target is reached or after 10 s |
 | `tilt <deg>` | Move tilt servo to a specific angle (0-90) |
 | `boot mode` | Reboot into bootloader for firmware flashing |
 | `rssi` | Show RSSI status |

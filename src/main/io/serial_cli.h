@@ -21,6 +21,8 @@
 extern uint8_t cliMode;
 extern uint16_t SERVOTEST_HEADING;
 extern uint8_t SERVOTEST_TILT;
+extern uint8_t headingEchoActive;
+extern uint32_t headingEchoStartMs;
 
 void cliProcess(void);
 bool cliIsActiveOnPort(serialPort_t *serialPort);
