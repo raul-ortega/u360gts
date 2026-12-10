@@ -564,17 +564,20 @@ void calcTilt(void) {
 
   tiltTarget = filterTiltAngle(tiltTarget);
 
-  // Dynamic tilt compensation (issue #169): the tilt servo command is
-  // interpreted in the base frame; correct it for the base tilt relative to
-  // the gravity reference so the antenna elevation above the horizon matches
-  // the GPS target (same feature flag and tilt estimate as the heading path)
+  // Dynamic tilt compensation (issue #169): correct the elevation command for
+  // the base tilt relative to the gravity reference (same feature flag and
+  // tilt estimate as the heading path). Rounded to whole degrees: map() takes
+  // longs (historical granularity, filterTiltAngle() already returns whole
+  // degrees) and the rounding keeps the identity case (feature off /
+  // passthrough) exact regardless of the libm round-trip error.
   if (masterConfig.tilt_compensation) {
-      tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
-                     toRad(trackerPosition.heading / 10.0f)));
-      if (tiltTarget < 0)
-        tiltTarget = 0;
-      else if (tiltTarget > 90)
-        tiltTarget = 90;
+    tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
+                   toRad(trackerPosition.heading / 10.0f)));
+    tiltTarget = (float)((int)(tiltTarget + 0.5f));
+    if (tiltTarget < 0)
+      tiltTarget = 0;
+    else if (tiltTarget > 90)
+      tiltTarget = 90;
   }
 
   if(feature(FEATURE_EASING)) {

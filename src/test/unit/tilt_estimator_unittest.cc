@@ -449,3 +449,22 @@ TEST_F(TiltEstimatorTest, ServoCommandPassthroughWhenTiltLimitExceeded)
     EXPECT_NEAR(tiltServoElevationCommand(30.0f * DEG2RAD, 1.0f),
                 30.0f * DEG2RAD, 0.001f);
 }
+
+TEST_F(TiltEstimatorTest, ServoCommandPipelineIdentityIsBitExact)
+{
+    // The calcTilt() hook rounds the corrected command to whole degrees
+    // (map() takes longs). Replicate that arithmetic here: with anglerad
+    // zero (feature off / passthrough / no accel), the whole pipeline
+    // deg -> rad -> command -> deg -> round must return each whole degree
+    // unchanged, for any azimuth. Guards the identity property the hook
+    // relies on against the libm round-trip error (~1e-5 deg, far below the
+    // 0.5 deg rounding boundary).
+    const float pi = 3.14159265358979f;
+    for (int deg = 0; deg <= 90; deg++) {
+        float rad = (float)deg * pi / 180.0f;                 // toRad
+        float cmd = tiltServoElevationCommand(rad, 1.0f);
+        float corrected = cmd * 180.0f / pi;                  // toDeg
+        corrected = (float)((int)(corrected + 0.5f));         // round (hook)
+        EXPECT_EQ(corrected, (float)deg);
+    }
+}
