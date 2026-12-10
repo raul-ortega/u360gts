@@ -564,6 +564,19 @@ void calcTilt(void) {
 
   tiltTarget = filterTiltAngle(tiltTarget);
 
+  // Dynamic tilt compensation (issue #169): the tilt servo command is
+  // interpreted in the base frame; correct it for the base tilt relative to
+  // the gravity reference so the antenna elevation above the horizon matches
+  // the GPS target (same feature flag and tilt estimate as the heading path)
+  if (masterConfig.tilt_compensation) {
+      tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
+                     toRad(trackerPosition.heading / 10.0f)));
+      if (tiltTarget < 0)
+        tiltTarget = 0;
+      else if (tiltTarget > 90)
+        tiltTarget = 90;
+  }
+
   if(feature(FEATURE_EASING)) {
 	if(_servo_tilt_has_arrived){
 		_servo_tilt_must_move = tiltTarget;
