@@ -168,6 +168,40 @@ Note: board alignment rotates the whole sensor frame, so use it when the
 **entire board** is mounted at an angle. If only an external magnetometer is
 rotated or flipped while the board stays level, use `align_mag` instead.
 
+#### Verifying and tuning a non-standard mounting
+
+The right values depend on the physical mounting, so they must be verified
+empirically. A procedure that has proven useful on real hardware:
+
+1. Set `align_board_*` for your orientation. Examples: board standing
+   vertical nose-up → `align_board_pitch = 90`; the opposite vertical
+   direction → `align_board_pitch = 270`. There is no single "typical" value:
+   two boards mounted "vertically" with different magnetometer placements can
+   need different values.
+2. Save and reboot, then run the mag calibration again (the mag trace must
+   form a clean circle). If your magnetometer rotates together with the pan
+   servo (the whole assembly turns as one), the calibration can be fed with a
+   `heading` sweep instead of rotating the tracker by hand; `pan_inverted` is
+   set automatically by the calibration.
+3. Verify the heading in closed loop with the CLI command `heading <deg>`
+   (the tracker enters the servo test and holds the commanded heading): send
+   `heading 0`, `90`, `180`, `270` and check that the antenna points to
+   North, East, South and West respectively.
+4. Fix any residual error:
+   - **East and West swapped** (e.g. `heading 90` points West and `270` East,
+     while 0 and 180 are correct): the heading slope is inverted. Try the
+     opposite pitch (`90` ↔ `270`) and repeat the calibration.
+   - **East/West correct but North/South mirrored** (e.g. `90` → East but
+     `180` → North): the slope is correct but a constant error remains.
+     Adjust `offset` (see the [Offset](#offset) section above and
+     [configuration-offset.md](configuration-offset.md)); on a verified
+     vertical mount `offset = -270` absorbed the structural heading constant
+     of the vertical frame.
+
+If the heading still misbehaves after all this, re-check the magnetometer
+placement first: it must be flat and away from the servo (see *Calibration*
+above).
+
 ### Magnetic Declination
 
 To change magnetic declination you have to set correct declination of your spesific location, which can be found [here](http://www.magnetic-declination.com).
