@@ -1,0 +1,37 @@
+/*
+ * This file is part of Cleanflight.
+ *
+ * Cleanflight is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Cleanflight is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Cleanflight.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// No-op stub of the tilt compensation estimator for CC3D (issue #169).
+//
+// CC3D has ~360 bytes of flash headroom after 11.5.0 and the estimator does
+// not fit, so this target compiles the stub instead of flight/tilt_estimator.c
+// (see the Makefile). The tilt_compensation CLI parameter is still accepted
+// and persisted, but has no effect: anglerad[] is never written, so
+// imuCalculateHeading() keeps the exact historical behaviour. This mirrors
+// the silent degradation of the SENSOR_ACC guard on boards without an
+// accelerometer (e.g. BLUEPILL).
+
+#include "flight/tilt_estimator.h"
+
+void tiltCompensationUpdate(bool enabled)
+{
+    (void)enabled;    // feature unavailable on this target
+}
+
+void tiltReferenceReset(void)
+{
+}

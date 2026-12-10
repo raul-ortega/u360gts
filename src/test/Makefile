@@ -559,6 +559,31 @@ $(OBJECT_DIR)/alignsensor_unittest : \
 
 	$(CXX) $(CXX_FLAGS) $^ -o $(OBJECT_DIR)/$@
 
+$(OBJECT_DIR)/flight/tilt_estimator.o : \
+	$(USER_DIR)/flight/tilt_estimator.c \
+	$(USER_DIR)/flight/tilt_estimator.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CC) $(C_FLAGS) $(TEST_CFLAGS) -c $(USER_DIR)/flight/tilt_estimator.c -o $@
+
+$(OBJECT_DIR)/tilt_estimator_unittest.o : \
+	$(TEST_DIR)/tilt_estimator_unittest.cc \
+	$(USER_DIR)/flight/tilt_estimator.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXX_FLAGS) $(TEST_CFLAGS) -c $(TEST_DIR)/tilt_estimator_unittest.cc -o $@
+
+$(OBJECT_DIR)/tilt_estimator_unittest : \
+	$(OBJECT_DIR)/flight/tilt_estimator.o \
+	$(OBJECT_DIR)/sensors/boardalignment.o \
+	$(OBJECT_DIR)/common/maths.o \
+	$(OBJECT_DIR)/tilt_estimator_unittest.o \
+	$(OBJECT_DIR)/gtest_main.a
+
+	$(CXX) $(CXX_FLAGS) $^ -o $(OBJECT_DIR)/$@
+
 test: $(TESTS:%=test-%)
 
 test-%: $(OBJECT_DIR)/%

@@ -287,6 +287,16 @@ COMMON_SRC = $(TRACKER_SRC)\
 		   $(CMSIS_SRC) \
 		   $(DEVICE_STDPERIPH_SRC)
 
+# Tilt compensation estimator (issue #169): the CC3D flash headroom (~360
+# bytes after 11.5.0) does not fit the estimator, so CC3D compiles a no-op
+# stub instead (the CLI parameter stays accepted but inert, like the
+# SENSOR_ACC guard on boards without an accelerometer)
+ifeq ($(TARGET),CC3D)
+COMMON_SRC += flight/tilt_estimator_stub.c
+else
+COMMON_SRC += flight/tilt_estimator.c
+endif
+
 HIGHEND_SRC = \
 		   flight/gtune.c \
 		   flight/navigation.c \
