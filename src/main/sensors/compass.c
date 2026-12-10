@@ -185,7 +185,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 			printf("mag.read() i2c failed\n");
 			return;
 		}
-		// forced to default alignment, need to fix magAlign to read masterconfig
+		// magAlign comes from masterConfig.sensorAlignmentConfig.mag_align (set by reconfigureAlignment() at init)
 		alignSensors(magADC, magADC, magAlign); 
 		
 		// calibrate mag triggered
