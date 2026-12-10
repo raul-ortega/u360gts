@@ -145,6 +145,29 @@ When using external mag, you have to be sure that the magnetometer is aligned wi
 - CW180FLIP
 - CW270FLIP
 
+### Board Alignment (vertical / non-standard mounting)
+
+The `align_mag` values listed above only rotate the magnetometer within the
+horizontal plane (yaw) or flip it over. They cannot represent a **vertical**
+mounting, i.e. the board or the mag standing on its edge.
+
+For arbitrary 3D orientations — mounting the tracker sideways, upside down or
+vertically — use the board alignment parameters. They apply a full 3D rotation
+to **all** the sensors (mag, gyro and accel):
+
+- `align_board_roll` (degrees, -180..360)
+- `align_board_pitch` (degrees, -180..360)
+- `align_board_yaw` (degrees, -180..360)
+
+For example, to mount the board vertically (nose up) set `align_board_pitch` to
+90. You can set them from the CLI or in the Configurator, under *Configuration
+→ Board and Sensor Alignment*. **Save and reboot** for the changes to take
+effect.
+
+Note: board alignment rotates the whole sensor frame, so use it when the
+**entire board** is mounted at an angle. If only an external magnetometer is
+rotated or flipped while the board stays level, use `align_mag` instead.
+
 ### Magnetic Declination
 
 To change magnetic declination you have to set correct declination of your spesific location, which can be found [here](http://www.magnetic-declination.com).
