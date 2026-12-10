@@ -55,7 +55,7 @@ void enableProtocolDetection(uint16_t default_protocol) {
 	current_protocol=0;
 
 	//set default protocol
-	for(uint8_t i=0; i < sizeof(protocols) / sizeof(uint8_t); i++){
+	for(uint8_t i=0; i < sizeof(protocols) / sizeof(uint16_t); i++){
 	    if(protocols[i] == default_protocol){
 	        current_protocol = i;
 	        break;
