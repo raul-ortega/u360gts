@@ -107,7 +107,6 @@
 #include "tracker/protocol_detection.h"
 
 void calcTilt(void);
-void tiltHoldUpdate(void);
 void getError(void);
 void calculatePID();
 void blinkLeds(uint8_t numblinks);
@@ -169,13 +168,6 @@ uint8_t _tilt_pos = 0;
 float _servo_tilt_must_move = -1;
 float easingout = 0.0f;
 float tiltTarget;
-// Elevation hold outside tracking (issue #169): tiltTargetRaw keeps the
-// pre-correction elevation of the last calcTilt() (there tiltTarget is
-// overwritten with the corrected command, so holding from it would
-// compensate twice); tiltTargetValid marks that calcTilt() has run at least
-// once (no hold before the first valid target).
-float tiltTargetRaw;
-bool tiltTargetValid = false;
 
 //TIMER/CALIB
 unsigned long time;
@@ -574,12 +566,6 @@ void calcTilt(void) {
 
   tiltTarget = filterTiltAngle(tiltTarget);
 
-  // Remember the pre-correction elevation for the elevation hold outside
-  // tracking (issue #169): the compensation block below overwrites
-  // tiltTarget, and the hold must work from this raw value.
-  tiltTargetRaw = tiltTarget;
-  tiltTargetValid = true;
-
   // Dynamic tilt compensation (issue #169): correct the elevation command for
   // the base tilt relative to the gravity reference (same gate and tilt
   // estimate as the heading path: tilt_compensation + relocation mode).
@@ -608,40 +594,6 @@ void calcTilt(void) {
 	pwmTilt = (uint16_t) map(tiltTarget,0,90,masterConfig.tilt0, masterConfig.tilt90);
     pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
   }
-}
-
-// Elevation hold outside tracking (issue #169): with the double gate open
-// (tilt_compensation + relocation mode), keep the antenna at the elevation
-// of the last calcTilt(), compensating the base tilt so it does not drift
-// while the tracker is on but not tracking. Writes the tilt servo directly
-// (same pin and mapping as the tracking path) and cancels any easing in
-// progress so the two writers do not fight.
-void tiltHoldUpdate(void) {
-  if (!tiltTargetValid)
-    return;
-
-  // Same arithmetic and whole-degree rounding as the calcTilt() hook
-  // (bit-exact identity when the tilt estimate is zero)
-  float corrected = toDeg(tiltServoElevationCommand(toRad(tiltTargetRaw),
-                  toRad(trackerPosition.heading / 10.0f)));
-  corrected = (float)((int)(corrected + 0.5f));
-  if (corrected < 0)
-    corrected = 0;
-  else if (corrected > 90)
-    corrected = 90;
-
-  _servo_tilt_has_arrived = true;
-  _servo_tilt_must_move = -1;
-
-  pwmTilt = (uint16_t) map(corrected,0,90,masterConfig.tilt0, masterConfig.tilt90);
-  pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
-
-  // Keep the easing state in sync with the direct write: _lastTilt and
-  // _lastPwmTilt track the position the servo actually reached, so easing
-  // resumed on (re)acquisition starts from the held elevation instead of a
-  // stale pre-hold value, and saveLastTilt() persists the real position.
-  _lastTilt = (int16_t)corrected;
-  _lastPwmTilt = pwmTilt;
 }
 
 void getError(void)
@@ -1336,9 +1288,6 @@ void updateTracking(void){
 			// assime lostTelemetry true when using TP_SERVOTEST
 			if(lostTelemetry == true && !cliMode && !PROTOCOL(TP_SERVOTEST)){
 				pwmWriteServo(masterConfig.pan_pin,masterConfig.pan0);
-				// hold the elevation while tracking is paused (issue #169)
-				if(masterConfig.tilt_compensation && masterConfig.update_home_by_local_gps)
-					tiltHoldUpdate();
 				return;
 			}
 			if(!PROTOCOL(TP_SERVOTEST))
@@ -1359,9 +1308,6 @@ void updateTracking(void){
 			OFFSET_TRIM_STATE = TRIM_STATE_DISABLED;
 			if(homeSet && !cliMode )
 				pwmWriteServo(masterConfig.pan_pin,masterConfig.pan0);
-			// hold the elevation while not tracking (issue #169)
-			if(!cliMode && masterConfig.tilt_compensation && masterConfig.update_home_by_local_gps)
-				tiltHoldUpdate();
 		}
 	}
 }
