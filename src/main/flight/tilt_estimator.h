@@ -53,6 +53,7 @@ void tiltReferenceReset(void);
 // (anglerad[]), so the feature guards apply identically: returns
 // targetElevationRad when the feature is off, there is no accelerometer, or
 // the estimate is in passthrough (anglerad zero). First-order model:
-// sin(E) ~ sin(cmd) + cos(cmd) * K, with
-// K = pitch * sin(headingRad) + roll * cos(headingRad), solved for cmd.
+// sin(E) ~ sin(cmd) + cos(cmd) * K, with the coupling negated per the bench
+// sign fix (issue #169):
+// K = -(pitch * sin(headingRad) + roll * cos(headingRad)), solved for cmd.
 float tiltServoElevationCommand(float targetElevationRad, float headingRad);

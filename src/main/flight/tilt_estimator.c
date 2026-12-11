@@ -195,15 +195,21 @@ float tiltServoElevationCommand(float targetElevationRad, float headingRad)
     // First-order elevation error introduced by the base tilt at the
     // commanded elevation:
     //   sin(E_actual) ~ sin(cmd) + cos(cmd) * K
-    //   K = dPitch * sin(heading) + dRoll * cos(heading)
+    //   K = -(dPitch * sin(heading) + dRoll * cos(heading))
     // Solve sin(cmd) + K * cos(cmd) = sin(target) for cmd (exact within the
     // first-order model; identity when K = 0, i.e. feature off or passthrough,
     // where anglerad[] is zero):
     //   cmd = asin(sin(target) / sqrt(1 + K^2)) - atan2(K, 1)
+    //
+    // Sign convention: the coupling enters negated with respect to the first
+    // draft of the model. Hardware verification by the maintainer (issue
+    // #169, bench test 2026-12-11) showed the tilt arm moving opposite to the
+    // required correction; negating K fixes the direction for every azimuth
+    // and for both roll and pitch. The identity case (K = 0) is unaffected.
     float dRoll = anglerad[AI_ROLL];
     float dPitch = anglerad[AI_PITCH];
 
-    float K = dPitch * sinf(headingRad) + dRoll * cosf(headingRad);
+    float K = -(dPitch * sinf(headingRad) + dRoll * cosf(headingRad));
     float sinTarget = sinf(targetElevationRad);
     return asinf(sinTarget / sqrtf(1.0f + K * K)) - atan2f(K, 1.0f);
 }

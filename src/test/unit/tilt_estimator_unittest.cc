@@ -344,13 +344,15 @@ TEST_F(TiltEstimatorTest, RateGateSkipsUpdatesFasterThanInterval)
 
 // --- tilt servo elevation compensation (issue #169 extension) ----------------
 
-// The command solves sin(cmd) + cos(cmd) * K = sin(target) with
-// K = pitch * sin(H) + roll * cos(H); check the residual of that equation.
+// The implementation negates the coupling (bench sign fix, issue #169):
+// the command solves sin(cmd) - cos(cmd) * K = sin(target) with the
+// un-negated K = pitch * sin(H) + roll * cos(H); check the residual of
+// that equation.
 static float servoModelResidual(float cmdRad, float rollRad, float pitchRad,
                                 float headingRad, float targetRad)
 {
     float K = pitchRad * sinf(headingRad) + rollRad * cosf(headingRad);
-    return sinf(cmdRad) + cosf(cmdRad) * K - sinf(targetRad);
+    return sinf(cmdRad) - cosf(cmdRad) * K - sinf(targetRad);
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandIsIdentityWithoutTilt)
@@ -394,26 +396,27 @@ TEST_F(TiltEstimatorTest, ServoCommandSolvesFirstOrderModel)
 
 TEST_F(TiltEstimatorTest, ServoCommandDirectionAndBounds)
 {
-    // K > 0 (the base tilt raises the elevation): the command must be below
-    // the target; K < 0: above. First-order magnitude bound with slack for
-    // the second-order term of the exact solve (CONTRACT.md section 11.1).
+    // With the negated coupling (bench sign fix, issue #169), a positive
+    // roll at H = 0 puts the command above the target; at H = 180 (negative
+    // coupling) below. First-order magnitude bound with slack for the
+    // second-order term of the exact solve (CONTRACT.md sections 11.1/13).
     float roll10 = 10.0f * DEG2RAD;
     float target = 45.0f * DEG2RAD;
 
     anglerad[AI_ROLL] = roll10;
     anglerad[AI_PITCH] = 0.0f;
 
-    // H = 0: K = +roll10 (cos 0 = 1)
+    // H = 0: coupling +roll10 enters negated -> cmd above the target
     float cmd = tiltServoElevationCommand(target, 0.0f);
-    EXPECT_LT(cmd, target);
-    EXPECT_GT(cmd, target - roll10 - 0.02f);
-
-    // H = 180 deg: K = -roll10 (cos 180 = -1)
-    cmd = tiltServoElevationCommand(target, 180.0f * DEG2RAD);
     EXPECT_GT(cmd, target);
     EXPECT_LT(cmd, target + roll10 + 0.02f);
 
-    // H = 90 deg: K = 0 for a pure roll -> identity
+    // H = 180 deg: coupling -roll10 -> cmd below the target
+    cmd = tiltServoElevationCommand(target, 180.0f * DEG2RAD);
+    EXPECT_LT(cmd, target);
+    EXPECT_GT(cmd, target - roll10 - 0.02f);
+
+    // H = 90 deg: zero coupling for a pure roll -> identity
     EXPECT_NEAR(tiltServoElevationCommand(target, 90.0f * DEG2RAD),
                 target, 0.001f);
 }
@@ -431,7 +434,7 @@ TEST_F(TiltEstimatorTest, ServoCommandFollowsEstimatorOutput)
     ASSERT_GT(anglerad[AI_ROLL], 0.0f);
     float target = 30.0f * DEG2RAD;
     float cmd = tiltServoElevationCommand(target, 0.0f);
-    EXPECT_LT(cmd, target);                     // K = anglerad[AI_ROLL] > 0
+    EXPECT_GT(cmd, target);                     // positive roll at H = 0
     EXPECT_NEAR(servoModelResidual(cmd, anglerad[AI_ROLL], anglerad[AI_PITCH],
                                    0.0f, target), 0.0f, 0.001f);
 }
