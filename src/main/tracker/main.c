@@ -481,8 +481,10 @@ void tracker_loop(void)
 
 		// Dynamic tilt compensation (issue #169): refresh the base tilt
 		// relative to the gravity reference before the heading is computed
-		// (~10 Hz internally)
-		tiltCompensationUpdate(masterConfig.tilt_compensation);
+		// (~10 Hz internally). Restricted to relocation mode: also requires
+		// update_home_by_local_gps (issue #169), so static setups never
+		// feed the accel estimate into the heading.
+		tiltCompensationUpdate(masterConfig.tilt_compensation && masterConfig.update_home_by_local_gps);
 
 		updateHeading();
 
@@ -565,12 +567,13 @@ void calcTilt(void) {
   tiltTarget = filterTiltAngle(tiltTarget);
 
   // Dynamic tilt compensation (issue #169): correct the elevation command for
-  // the base tilt relative to the gravity reference (same feature flag and
-  // tilt estimate as the heading path). Rounded to whole degrees: map() takes
-  // longs (historical granularity, filterTiltAngle() already returns whole
-  // degrees) and the rounding keeps the identity case (feature off /
-  // passthrough) exact regardless of the libm round-trip error.
-  if (masterConfig.tilt_compensation) {
+  // the base tilt relative to the gravity reference (same gate and tilt
+  // estimate as the heading path: tilt_compensation + relocation mode).
+  // Rounded to whole degrees: map() takes longs (historical granularity,
+  // filterTiltAngle() already returns whole degrees) and the rounding keeps
+  // the identity case (feature off / passthrough) exact regardless of the
+  // libm round-trip error.
+  if (masterConfig.tilt_compensation && masterConfig.update_home_by_local_gps) {
     tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
                    toRad(trackerPosition.heading / 10.0f)));
     tiltTarget = (float)((int)(tiltTarget + 0.5f));
