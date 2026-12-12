@@ -41,6 +41,7 @@
 
 #include "common/axis.h"
 #include "common/maths.h"
+#include "common/printf.h"
 
 #include "drivers/sensor.h"
 #include "drivers/accgyro.h"
@@ -51,6 +52,7 @@
 #include "sensors/acceleration.h"
 
 #include "config/runtime_config.h"
+#include "config/config.h"
 
 #include "flight/tilt_estimator.h"
 
@@ -100,6 +102,19 @@ void tiltReferenceReset(void)
 {
     referenceValid = false;
     filterValid = false;
+}
+
+// Live bench debug log (issue #169): one compact state line per estimator
+// tick, printed only while FEATURE_DEBUG is enabled. Fields:
+//   TC <x> <y> <z> <passthrough>
+// x/y/z = the aligned, filtered accel counts that produced the estimate (the
+// reader derives roll/pitch from them: atan2(y, z) and atan2(-x, sqrt(y^2+z^2));
+// passthrough = 1 when Guard 3 zeroed the estimate because |tilt| exceeded
+// TILT_MAX_ANGLE_RAD (30 deg). Deliberately integer-only: NAZE has very little
+// flash headroom, so no float->int conversions are linked for the log.
+static void tiltDebugLog(const int16_t *sample, bool overLimit)
+{
+    printf("TC %d %d %d %d\r\n", sample[X], sample[Y], sample[Z], overLimit ? 1 : 0);
 }
 
 void tiltCompensationUpdate(bool enabled)
@@ -166,7 +181,14 @@ void tiltCompensationUpdate(bool enabled)
     // extreme mountings and the formula degeneracy near pitch +/-90 degrees).
     // One check serves both the reference capture and the steady state: the
     // reference is only ever captured below the same limit.
-    if (roll * roll + pitch * pitch > TILT_MAX_TILT_SQ) {
+    bool overLimit = (roll * roll + pitch * pitch > TILT_MAX_TILT_SQ);
+
+    // Live bench debug (issue #169): dump the estimator input while
+    // FEATURE_DEBUG is on
+    if (feature(FEATURE_DEBUG))
+        tiltDebugLog(sample, overLimit);
+
+    if (overLimit) {
         anglerad[AI_ROLL] = 0.0f;
         anglerad[AI_PITCH] = 0.0f;
         return;

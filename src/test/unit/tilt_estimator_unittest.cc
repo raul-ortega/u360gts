@@ -64,6 +64,18 @@ extern "C" uint32_t millis(void)                // defined in drivers/system.c
     return testMillis;
 }
 
+extern "C" bool feature(uint32_t mask)          // defined in config/config.c
+{
+    (void)mask;
+    return false;                               // FEATURE_DEBUG off: the debug log stays inert in unit tests
+}
+
+extern "C" int tfp_printf(const char *fmt, ...) // defined in common/printf.c
+{
+    (void)fmt;
+    return 0;                                   // debug log sink (feature off -> never called)
+}
+
 extern "C" bool fakeAccRead(int16_t *dst)
 {
     dst[X] = testAccRaw[X];
