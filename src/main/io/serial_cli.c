@@ -775,7 +775,8 @@ const clivalue_t valueTable[] = {
 	{ "eps_interpolation_points",   VAR_UINT8 | MASTER_VALUE, &masterConfig.eps_interpolation_points, .config.minmax = { 2,  10 } },
 	{ "max_speed_filter",   	    VAR_UINT8 | MASTER_VALUE, &masterConfig.max_speed_filter, .config.minmax = { 0,  255 } },
 	{ "oled_type",   	            VAR_UINT8 | MASTER_VALUE, &masterConfig.oled_type, .config.minmax = { 0,  1 } },
-	{ "tilt_compensation",   	    VAR_UINT8 | MASTER_VALUE, &masterConfig.tilt_compensation, .config.minmax = { 0,  1 } }
+	{ "tilt_compensation",   	    VAR_UINT8 | MASTER_VALUE, &masterConfig.tilt_compensation, .config.minmax = { 0,  1 } },
+	{ "tilt_min_angle",   	        VAR_INT8   | MASTER_VALUE, &masterConfig.tilt_min_angle, .config.minmax = { -90,  0 } }
 };
 
 #define VALUE_COUNT (sizeof(valueTable) / sizeof(clivalue_t))

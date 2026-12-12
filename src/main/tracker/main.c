@@ -155,7 +155,7 @@ void telemetryPortInit(void);
 void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep, bool save);
 void setPanInverted(bool invert);
 void calcTelemetryFrequency(void);
-uint8_t filterTiltAngle(uint8_t target);
+float filterTiltAngle(float target);
 void servosInit(void);
 void setTelemetryHome(int32_t lat, int32_t lon, int16_t alt, bool save);
 void setHomeByLastSaved(positionVector_t *tracker);
@@ -165,7 +165,10 @@ int16_t _lastTilt;
 int16_t tilt;
 bool _servo_tilt_has_arrived = true;
 uint8_t _tilt_pos = 0;
-float _servo_tilt_must_move = -1;
+// "no pending tilt move" sentinel; must stay outside the valid command range
+// (tilt_min_angle..90) so negative commands are not mistaken for it (issue #2)
+#define TILT_MOVE_NONE (-1000.0f)
+float _servo_tilt_must_move = TILT_MOVE_NONE;
 float easingout = 0.0f;
 float tiltTarget;
 
@@ -349,7 +352,13 @@ void tracker_setup(void)
 		  _lastTilt = 0;
 	  else {
 		  _lastTilt = masterConfig.easing_last_tilt;
-		  _lastPwmTilt = map(_lastTilt, 0, 90, masterConfig.tilt0, masterConfig.tilt90);
+		  // clamp the persisted angle into the current commanded range
+		  // (tilt_min_angle may have been raised since the value was saved, issue #2)
+		  if (_lastTilt < masterConfig.tilt_min_angle)
+		  	_lastTilt = masterConfig.tilt_min_angle;
+		  else if (_lastTilt > 90)
+		  	_lastTilt = 90;
+		  _lastPwmTilt = map(_lastTilt, masterConfig.tilt_min_angle, 90, masterConfig.tilt0, masterConfig.tilt90);
 	  }
   }
 
@@ -546,7 +555,7 @@ void calcTilt(void) {
 
 
   //this will fix an error where the tracker randomly points up when plane is lower than tracker
-  if (targetPosition.alt < trackerPosition.alt){
+  if (masterConfig.tilt_min_angle == 0 && targetPosition.alt < trackerPosition.alt){
     targetPosition.alt = trackerPosition.alt;
   }
 
@@ -559,8 +568,8 @@ void calcTilt(void) {
 
   tiltTarget = toDeg(atan((float)(targetPosition.alt - trackerPosition.alt) / targetPosition.distance));
 
-  if (tiltTarget < 0)
-    tiltTarget = 0;
+  if (tiltTarget < (float)masterConfig.tilt_min_angle)
+    tiltTarget = (float)masterConfig.tilt_min_angle;
   else if (tiltTarget > 90)
     tiltTarget = 90;
 
@@ -577,8 +586,8 @@ void calcTilt(void) {
     tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
                    toRad(trackerPosition.heading / 10.0f)));
     tiltTarget = (float)((int)(tiltTarget + 0.5f));
-    if (tiltTarget < 0)
-      tiltTarget = 0;
+    if (tiltTarget < (float)masterConfig.tilt_min_angle)
+      tiltTarget = (float)masterConfig.tilt_min_angle;
     else if (tiltTarget > 90)
       tiltTarget = 90;
   }
@@ -591,7 +600,7 @@ void calcTilt(void) {
 	}
   }
   else {
-	pwmTilt = (uint16_t) map(tiltTarget,0,90,masterConfig.tilt0, masterConfig.tilt90);
+	pwmTilt = (uint16_t) map(tiltTarget,masterConfig.tilt_min_angle,90,masterConfig.tilt0, masterConfig.tilt90);
     pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
   }
 }
@@ -671,34 +680,34 @@ void calculatePID(void)
 }
 
 void servo_tilt_update(){
-  if(_servo_tilt_must_move < 0) _tilt_pos = 0;
-  if(!_servo_tilt_has_arrived && _servo_tilt_must_move > -1){
+  if(_servo_tilt_must_move == TILT_MOVE_NONE) _tilt_pos = 0;
+  if(!_servo_tilt_has_arrived && _servo_tilt_must_move != TILT_MOVE_NONE){
 	if(abs(_lastTilt-_servo_tilt_must_move) > masterConfig.easing_min_angle) {
 	  if(_tilt_pos < masterConfig.easing_steps){
 		if(_lastTilt <= _servo_tilt_must_move)
 		  easingout = _lastTilt + easeTilt(_tilt_pos, 0, _servo_tilt_must_move - _lastTilt, masterConfig.easing_steps);
 		else
 			easingout = _lastTilt - easeTilt(_tilt_pos, 0, _lastTilt - _servo_tilt_must_move, masterConfig.easing_steps);
-			pwmTilt=(int16_t)map(easingout,0,90,masterConfig.tilt0,masterConfig.tilt90);
+			pwmTilt=(int16_t)map(easingout,masterConfig.tilt_min_angle,90,masterConfig.tilt0,masterConfig.tilt90);
 			if(_lastPwmTilt != pwmTilt)
 				pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
 			_tilt_pos++;
 	  }
 	  else {
 		if(_tilt_pos == masterConfig.easing_steps){
-		  pwmTilt = (uint16_t) map(_servo_tilt_must_move,0,90, masterConfig.tilt0, masterConfig.tilt90);
+		  pwmTilt = (uint16_t) map(_servo_tilt_must_move,masterConfig.tilt_min_angle,90, masterConfig.tilt0, masterConfig.tilt90);
 		  pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
 		  _lastTilt = _servo_tilt_must_move;
 		  _tilt_pos=0;
 		  _servo_tilt_has_arrived = true;
-		  _servo_tilt_must_move = -1;
+		  _servo_tilt_must_move = TILT_MOVE_NONE;
 		}
 	  }
 	  _lastPwmTilt = pwmTilt;
 	}
 	else {
 		_servo_tilt_has_arrived = true;
-		_servo_tilt_must_move = -1;
+		_servo_tilt_must_move = TILT_MOVE_NONE;
 	}
   }
 }
@@ -1809,8 +1818,8 @@ void protocolInit(uint16_t protocol){
 	}
 }
 
-uint8_t filterTiltAngle(uint8_t target){
-	return (masterConfig.tilt_max_angle > 0 && target > masterConfig.tilt_max_angle)?masterConfig.tilt_max_angle:target;
+float filterTiltAngle(float target){
+	return (masterConfig.tilt_max_angle > 0 && target > (float)masterConfig.tilt_max_angle)?(float)masterConfig.tilt_max_angle:target;
 }
 
 void calcTelemetryFrequency(void){
