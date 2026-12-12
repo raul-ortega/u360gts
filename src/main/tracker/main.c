@@ -779,10 +779,6 @@ void setHomeByTelemetry(positionVector_t *tracker, positionVector_t *target) {
 
   setTelemetryHome(telemetry_lat,telemetry_lon,telemetry_alt, true);
 
-  if(feature(FEATURE_DEBUG)){
-	  tracker->lat = 47403583; tracker->lon = 8535850; tracker->alt = 474;
-  }
-
   tracker->alt = 0;
   tracker->home_alt = target->alt;
 
@@ -835,10 +831,6 @@ void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int1
   tracker->alt = alt;
 
   setTelemetryHome(lat,lon,alt, save);
-
-  if(feature(FEATURE_DEBUG)) {
-	  tracker->lat = 47403583; tracker->lon = 8535850; tracker->alt = 474;
-  }
 
   if(home_updated) {
 	  tracker->alt = alt - tracker->home_alt;
@@ -1246,9 +1238,6 @@ void updateSetHomeByGPS(void){
 }
 
 bool couldLolcalGpsSetHome(bool setByUser){
-	if(feature(FEATURE_DEBUG)){
-		  return true;
-	}
 	return ((setByUser && GPS_numSat >= 4) || (!setByUser && GPS_numSat >= masterConfig.gps_min_sats)) && (feature(FEATURE_GPS) && STATE(GPS_FIX));
 }
 
