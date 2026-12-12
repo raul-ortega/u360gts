@@ -141,6 +141,7 @@ void processMenuFeature(uint16_t featureIndex);
 void offsetTrimIncrease(void);
 void offsetTrimDecrease(void);
 float map(long x, long in_min, long in_max, long out_min, long out_max);
+long tiltAngleToPwm(float angle);
 void calcEstimatedPosition();
 bool couldLolcalGpsSetHome(bool setByUser);
 bool couldTelemetrySetHome(void);
@@ -358,7 +359,7 @@ void tracker_setup(void)
 		  	_lastTilt = masterConfig.tilt_min_angle;
 		  else if (_lastTilt > 90)
 		  	_lastTilt = 90;
-		  _lastPwmTilt = map(_lastTilt, masterConfig.tilt_min_angle, 90, masterConfig.tilt0, masterConfig.tilt90);
+		  _lastPwmTilt = tiltAngleToPwm(_lastTilt);
 	  }
   }
 
@@ -600,7 +601,7 @@ void calcTilt(void) {
 	}
   }
   else {
-	pwmTilt = (uint16_t) map(tiltTarget,masterConfig.tilt_min_angle,90,masterConfig.tilt0, masterConfig.tilt90);
+	pwmTilt = (uint16_t) tiltAngleToPwm(tiltTarget);
     pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
   }
 }
@@ -688,14 +689,14 @@ void servo_tilt_update(){
 		  easingout = _lastTilt + easeTilt(_tilt_pos, 0, _servo_tilt_must_move - _lastTilt, masterConfig.easing_steps);
 		else
 			easingout = _lastTilt - easeTilt(_tilt_pos, 0, _lastTilt - _servo_tilt_must_move, masterConfig.easing_steps);
-			pwmTilt=(int16_t)map(easingout,masterConfig.tilt_min_angle,90,masterConfig.tilt0,masterConfig.tilt90);
+			pwmTilt=(int16_t)tiltAngleToPwm(easingout);
 			if(_lastPwmTilt != pwmTilt)
 				pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
 			_tilt_pos++;
 	  }
 	  else {
 		if(_tilt_pos == masterConfig.easing_steps){
-		  pwmTilt = (uint16_t) map(_servo_tilt_must_move,masterConfig.tilt_min_angle,90, masterConfig.tilt0, masterConfig.tilt90);
+		  pwmTilt = (uint16_t) tiltAngleToPwm(_servo_tilt_must_move);
 		  pwmWriteServo(masterConfig.tilt_pin,pwmTilt);
 		  _lastTilt = _servo_tilt_must_move;
 		  _tilt_pos=0;
@@ -1575,6 +1576,21 @@ void proccessMenu(uint8_t menuButton) {
 float map(long x, long in_min, long in_max, long out_min, long out_max)
 {
   return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
+}
+
+// Tilt servo pulse law (issue #2): the calibrated [0 deg, 90 deg] -> [tilt0,
+// tilt90] slope extrapolates linearly below the horizon, so negative
+// elevation commands map to pulses below tilt0 (the tilt0/tilt90 calibration
+// keeps its meaning: tilt0 is always 0 deg). TILT_PULSE_FLOOR is a safety net
+// only: extreme tilt_min_angle values must not wrap around to garbage pulses.
+// The travel actually reachable below 0 deg is whatever the servo pulse range
+// and the bracket mechanics allow - set tilt_min_angle accordingly.
+#define TILT_PULSE_FLOOR 400
+
+long tiltAngleToPwm(float angle) {
+  long pwm = (long) map(angle, 0, 90, masterConfig.tilt0, masterConfig.tilt90);
+  long lower = masterConfig.tilt0 < TILT_PULSE_FLOOR ? masterConfig.tilt0 : TILT_PULSE_FLOOR;
+  return pwm < lower ? lower : pwm;
 }
 
 void saveLastTilt(bool writteEeprom){
