@@ -240,10 +240,15 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 		// regular compass read - apply calibration adjustments
 		if (0 == tCal) {
 			
-			// centre
+			// centre X/Y only (issue #169): the raw heading is atan2(Y, X)
+			// and never reads Z, but imuCalculateHeading()'s tilt
+			// compensation cancels the tilt-induced heading leak through
+			// its -Z*sin(roll) term, which needs the field's dip (vertical
+			// component) in Z as its lever arm. Centring Z would remove
+			// the dip and make the heading tilt compensation a no-op; a
+			// residual Z hard-iron offset only enters through that term.
 			magADC[X] -= magZero->raw[X];
 			magADC[Y] -= magZero->raw[Y];
-			magADC[Z] -= magZero->raw[Z];
 			// print transformed compass X,Y
 			//printf("x2=%d,y2=%d\n", (int)((float)magADC[X]*softIron[0][0]+(float)magADC[Y]*softIron[1][0]), (int)((float)magADC[Y]*softIron[1][1]+(float)magADC[X]*softIron[0][1]) );
 			// print current Xh,Yh tilt (from imu.c as a hack)
