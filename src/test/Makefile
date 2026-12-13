@@ -160,9 +160,16 @@ $(OBJECT_DIR)/flight_imu_unittest.o : \
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXX_FLAGS) $(TEST_CFLAGS) -c $(TEST_DIR)/flight_imu_unittest.cc -o $@
 
+# altitudehold.o is deliberately NOT linked: imu.o does not reference it, and
+# both it and imu.o include mixer.h, whose input-source enum is declared
+# without the typedef keyword -- every including C file then carries a
+# tentative definition of the phantom inputSource_e variable, which clashes
+# under the host gcc's -fno-common default (the firmware toolchain uses the
+# legacy -fcommon behaviour, where it is harmless).
 $(OBJECT_DIR)/flight_imu_unittest : \
 	$(OBJECT_DIR)/flight/imu.o \
-	$(OBJECT_DIR)/flight/altitudehold.o \
+	$(OBJECT_DIR)/flight/tilt_estimator.o \
+	$(OBJECT_DIR)/sensors/boardalignment.o \
 	$(OBJECT_DIR)/flight_imu_unittest.o \
 	$(OBJECT_DIR)/common/maths.o \
 	$(OBJECT_DIR)/gtest_main.a
