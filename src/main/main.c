@@ -47,6 +47,7 @@
 #include "drivers/pwm_rx.h"
 #include "drivers/adc.h"
 #include "drivers/bus_i2c.h"
+#include "drivers/display_ug2864hsweg01.h"
 #include "drivers/bus_spi.h"
 #include "drivers/inverter.h"
 #include "drivers/flash_m25p16.h"
@@ -354,6 +355,27 @@ void init(void)
 #else
     i2cInit(I2C_DEVICE);
 #endif
+#endif
+
+#if defined(USE_I2C) && defined(DISPLAY)
+    // Auto-enable the DISPLAY feature when an OLED answers at its I2C
+    // address even though the feature is off in the stored config
+    // (fresh flash / factory defaults): a connected OLED should then
+    // work without manual configuration. Runtime only — the EEPROM
+    // config is not modified (a later `save` persists the flag).
+    // Only probe when the bus was brought up above: NAZE32 rev. SP /
+    // CC3D skip i2cInit when their I2C pins are used by USART3.
+    bool i2cBusReady =
+#if defined(NAZE)
+        (hardwareRevision != NAZE32_SP) || !doesConfigurationUsePort(SERIAL_PORT_USART3);
+#elif defined(CC3D)
+        !doesConfigurationUsePort(SERIAL_PORT_USART3);
+#else
+        true;
+#endif
+    if (i2cBusReady && !feature(FEATURE_DISPLAY) && i2cProbe(OLED_I2C_ADDRESS)) {
+        featureSet(FEATURE_DISPLAY);
+    }
 #endif
 
 #ifdef USE_ADC

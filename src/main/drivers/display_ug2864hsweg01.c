@@ -168,7 +168,7 @@ static const uint8_t multiWiiFont[][5] = { // Refer to "Times New Roman" Font Da
                 { 0x7A, 0x7E, 0x7E, 0x7E, 0x7A }, //   (131)    - 0x00C8 Vertical Bargraph - 6 (full)
         };
 
-#define OLED_address   0x3C     // OLED at address 0x3C in 7bit
+#define OLED_address   OLED_I2C_ADDRESS     // OLED at address 0x3C in 7bit
 
 // OLED controller selection (see ug2864hsweg01SetOledType):
 // SSD1306 (0.96"/1.3" 128x64 modules) vs SH-1106/SSH1106 (1.3" modules).

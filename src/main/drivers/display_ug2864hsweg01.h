@@ -17,6 +17,9 @@
 
 #pragma once
 
+// I2C 7-bit address of the OLED panel (SSD1306 / SH-1106 modules)
+#define OLED_I2C_ADDRESS 0x3C
+
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
