@@ -19,17 +19,18 @@
 //
 // CC3D has ~360 bytes of flash headroom after 11.5.0 and the estimator does
 // not fit, so this target compiles the stub instead of flight/tilt_estimator.c
-// (see the Makefile). The tilt_compensation CLI parameter is still accepted
-// and persisted, but has no effect: anglerad[] is never written, so
-// imuCalculateHeading() keeps the exact historical behaviour. This mirrors
-// the silent degradation of the SENSOR_ACC guard on boards without an
-// accelerometer (e.g. BLUEPILL).
+// (see the Makefile). The FEATURE_TILT_COMPENSATION feature flag and the
+// tilt_comp_limit parameter are still accepted and persisted, but have no
+// effect: anglerad[] is never written, so imuCalculateHeading() keeps the
+// exact historical behaviour. This mirrors the silent degradation of the
+// SENSOR_ACC guard on boards without an accelerometer (e.g. BLUEPILL).
 
 #include "flight/tilt_estimator.h"
 
-void tiltCompensationUpdate(bool enabled)
+void tiltCompensationUpdate(bool enabled, uint8_t tiltLimitDeg)
 {
-    (void)enabled;    // feature unavailable on this target
+    (void)enabled;         // feature unavailable on this target
+    (void)tiltLimitDeg;
 }
 
 void tiltReferenceReset(void)

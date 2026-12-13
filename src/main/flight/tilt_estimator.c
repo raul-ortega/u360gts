@@ -59,9 +59,12 @@
 #define TILT_UPDATE_INTERVAL_MS 100                  // ~10 Hz, the compass update rate
 #define TILT_EMA_NUM 5                               // EMA alpha = 5/16 (~0.3) on the accel counts
 #define TILT_EMA_SHIFT 4                             // 2^TILT_EMA_SHIFT = 16
-#define TILT_MAX_ANGLE_RAD (30.0f * M_PIf / 180.0f)  // passthrough limit for the base tilt
-// squared limit, compared against roll^2 + pitch^2 (avoids sqrtf call sites)
-#define TILT_MAX_TILT_SQ (TILT_MAX_ANGLE_RAD * TILT_MAX_ANGLE_RAD)
+// The base-tilt limit is a runtime parameter (masterConfig.tilt_comp_limit,
+// passed in as tiltLimitDeg; 0 = limit disabled). The limit is squared in the
+// integer domain (degrees^2) and scaled by the squared deg-to-rad constant,
+// compared against roll^2 + pitch^2 (avoids sqrtf and extra float multiplies
+// per tick -- NAZE flash headroom is critical).
+#define TILT_DEG2RAD_SQ ((M_PIf / 180.0f) * (M_PIf / 180.0f))
 
 // anglerad[] is defined in flight/imu.c and consumed by imuCalculateHeading()
 extern float anglerad[ANGLE_INDEX_COUNT];
@@ -106,18 +109,25 @@ void tiltReferenceReset(void)
 
 // Live bench debug log (issue #169): one compact state line per estimator
 // tick, printed only while FEATURE_DEBUG is enabled. Fields:
-//   TC <x> <y> <z> <passthrough>
+//   TC <x> <y> <z> <hold>
 // x/y/z = the aligned, filtered accel counts that produced the estimate (the
 // reader derives roll/pitch from them: atan2(y, z) and atan2(-x, sqrt(y^2+z^2));
-// passthrough = 1 when Guard 3 zeroed the estimate because |tilt| exceeded
-// TILT_MAX_ANGLE_RAD (30 deg). Deliberately integer-only: NAZE has very little
+// hold = 1 when Guard 3 held the estimate (no update) because |tilt|
+// exceeded the configured limit (tiltLimitDeg degrees; 0 = disabled).
+// Deliberately integer-only: NAZE has very little
 // flash headroom, so no float->int conversions are linked for the log.
 static void tiltDebugLog(const int16_t *sample, bool overLimit)
 {
     printf("TC %d %d %d %d\r\n", sample[X], sample[Y], sample[Z], overLimit ? 1 : 0);
 }
 
-void tiltCompensationUpdate(bool enabled)
+// noinline: with the runtime limit the inlined copy made the LTO
+// re-partition tracker_loop (inlined into main) and overflowed the NAZE
+// flash region; as a standalone function main keeps its baseline shape
+// (measured: 129148 B inlined vs 128568 B standalone, build comparison).
+// The call is 10 Hz -- call overhead is irrelevant.
+__attribute__((noinline))
+void tiltCompensationUpdate(bool enabled, uint8_t tiltLimitDeg)
 {
     // Guard 1: feature disabled -> keep the exact historical behaviour
     // (anglerad stays zero, imuCalculateHeading() reduces to the raw heading)
@@ -177,11 +187,18 @@ void tiltCompensationUpdate(bool enabled)
     if (!tiltEstimateFromAccel(sample, acc_1G, &roll, &pitch))
         return;                                 // freeze: keep the last good estimate
 
-    // Guard 3: tilt beyond the compensation limit -> passthrough (protects
-    // extreme mountings and the formula degeneracy near pitch +/-90 degrees).
-    // One check serves both the reference capture and the steady state: the
-    // reference is only ever captured below the same limit.
-    bool overLimit = (roll * roll + pitch * pitch > TILT_MAX_TILT_SQ);
+    // Guard 3: tilt beyond the compensation limit -> HOLD the last applied
+    // correction (anglerad untouched) instead of snapping to identity:
+    // crossing the boundary no longer jumps the servos, and recovery is
+    // smooth (issue #169 follow-up, 2026-12-13). The limit protects extreme
+    // mountings and the formula degeneracy near pitch +/-90 degrees; it comes
+    // from masterConfig.tilt_comp_limit (passed in; 0 = disabled, short
+    // circuits the check) and one check serves both the reference capture
+    // and the steady state: the reference is only ever captured below the
+    // same limit.
+    bool overLimit = tiltLimitDeg &&
+        (roll * roll + pitch * pitch >
+         (float)(tiltLimitDeg * tiltLimitDeg) * TILT_DEG2RAD_SQ);
 
     // Live bench debug (issue #169): dump the estimator input while
     // FEATURE_DEBUG is on
@@ -189,9 +206,7 @@ void tiltCompensationUpdate(bool enabled)
         tiltDebugLog(sample, overLimit);
 
     if (overLimit) {
-        anglerad[AI_ROLL] = 0.0f;
-        anglerad[AI_PITCH] = 0.0f;
-        return;
+        return;  // hold: anglerad keeps the last in-limit correction
     }
 
     // Capture the gravity reference on the first coherent sample (boot) or
@@ -219,8 +234,8 @@ float tiltServoElevationCommand(float targetElevationRad, float headingRad)
     //   sin(E_actual) ~ sin(cmd) + cos(cmd) * K
     //   K = -(dPitch * sin(heading) + dRoll * cos(heading))
     // Solve sin(cmd) + K * cos(cmd) = sin(target) for cmd (exact within the
-    // first-order model; identity when K = 0, i.e. feature off or passthrough,
-    // where anglerad[] is zero):
+    // first-order model; identity when K = 0, i.e. feature off or no accel
+    // data, where anglerad[] stays zero):
     //   cmd = asin(sin(target) / sqrt(1 + K^2)) - atan2(K, 1)
     //
     // Sign convention: the coupling enters negated with respect to the first

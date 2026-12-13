@@ -28,15 +28,16 @@
 bool tiltEstimateFromAccel(const int16_t *accAligned, uint16_t expectedNorm, float *rollRad, float *pitchRad);
 
 // Quasi-static tilt compensation for the tracker base (issue #169).
-// enabled comes from masterConfig.tilt_compensation gated by
-// update_home_by_local_gps (passed in to keep this module free of config
-// dependencies), so the feature only runs in relocation mode (issue #169).
+// enabled comes from feature(FEATURE_TILT_COMPENSATION) gated by
+// update_home_by_local_gps, and tiltLimitDeg from masterConfig.tilt_comp_limit
+// (degrees; 0 = limit disabled) -- both passed in to keep this module free of
+// config dependencies, so the feature only runs in relocation mode (issue #169).
 // Reads the accelerometer, aligns it to
 // the magnetometer frame, low-pass filters the estimated roll/pitch and writes
 // the tilt relative to the captured gravity reference into anglerad[]
 // (flight/imu.c), consumed by imuCalculateHeading().
 // Call at ~10 Hz from tracker_loop(), before updateHeading().
-void tiltCompensationUpdate(bool enabled);
+void tiltCompensationUpdate(bool enabled, uint8_t tiltLimitDeg);
 
 // Discard the captured gravity reference and filter state; the reference is
 // re-captured on the next coherent sample. Called after a successful

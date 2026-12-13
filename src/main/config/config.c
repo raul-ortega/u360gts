@@ -726,7 +726,8 @@ static void resetConf(void)
     masterConfig.tilt0 = 500;
     masterConfig.tilt90 = 1400;
     masterConfig.tilt_max_angle = 0;
-    masterConfig.tilt_min_angle = 0;
+    masterConfig.tilt_min_angle = -20;
+    masterConfig.tilt_comp_limit = 30;
 
     //EASING
     //featureSet(FEATURE_EASING);
