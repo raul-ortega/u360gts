@@ -491,11 +491,11 @@ void tracker_loop(void)
 
 		// Dynamic tilt compensation (issue #169): refresh the base tilt
 		// relative to the gravity reference before the heading is computed
-		// (~10 Hz internally). Gated by FEATURE_TILT_COMPENSATION and
-		// restricted to relocation mode: also requires
-		// update_home_by_local_gps (issue #169), so static setups never
-		// feed the accel estimate into the heading.
-		tiltCompensationUpdate(feature(FEATURE_TILT_COMPENSATION) && masterConfig.update_home_by_local_gps, masterConfig.tilt_comp_limit);
+		// (~10 Hz internally). The FEATURE_TILT_COMPENSATION flag is the
+		// explicit opt-in and the only gate (the earlier extra
+		// update_home_by_local_gps restriction was dropped: the flag
+		// itself scopes the feature, maintainer decision 2026-12-13).
+		tiltCompensationUpdate(feature(FEATURE_TILT_COMPENSATION), masterConfig.tilt_comp_limit);
 
 		updateHeading();
 
@@ -584,7 +584,7 @@ void calcTilt(void) {
   // filterTiltAngle() already returns whole degrees) and the rounding keeps
   // the identity case (feature off / no accel) exact regardless of the
   // libm round-trip error.
-  if (feature(FEATURE_TILT_COMPENSATION) && masterConfig.update_home_by_local_gps) {
+  if (feature(FEATURE_TILT_COMPENSATION)) {
     tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
                    toRad(trackerPosition.heading / 10.0f)));
     tiltTarget = (float)((int)(tiltTarget + 0.5f));
