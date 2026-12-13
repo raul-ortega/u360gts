@@ -750,6 +750,8 @@ const clivalue_t valueTable[] = {
 	{ "tilt0",           			VAR_UINT16  | MASTER_VALUE, &masterConfig.tilt0, .config.minmax = { 0,  3000 } },
 	{ "tilt90",           			VAR_UINT16  | MASTER_VALUE, &masterConfig.tilt90, .config.minmax = { 0,  3000 } },
 	{ "tilt_max_angle",         	VAR_UINT8  | MASTER_VALUE, &masterConfig.tilt_max_angle, .config.minmax = { 0,  90 } },
+	{ "tilt_min_angle",   	        VAR_INT8   | MASTER_VALUE, &masterConfig.tilt_min_angle, .config.minmax = { -90,  0 } },
+	{ "tilt_comp_limit",   	        VAR_UINT8  | MASTER_VALUE, &masterConfig.tilt_comp_limit, .config.minmax = { 0,  90 } },
 	{ "easing",           			VAR_UINT8  | MASTER_VALUE, &masterConfig.easing, .config.minmax = { 1,  4 } }, //0: no easing, 1: out-quart function, 2: out-circ function
 	{ "easing_steps",           	VAR_UINT8  | MASTER_VALUE, &masterConfig.easing_steps, .config.minmax = { 0,  100 } },
 	{ "easing_min_angle",           VAR_UINT8  | MASTER_VALUE, &masterConfig.easing_min_angle, .config.minmax = { 1,  10 } },
@@ -775,9 +777,7 @@ const clivalue_t valueTable[] = {
     { "eps_interpolation",   	    VAR_UINT8 | MASTER_VALUE | MODE_LOOKUP, &masterConfig.eps_interpolation, .config.lookup = { TABLE_OFF_ON } },
 	{ "eps_interpolation_points",   VAR_UINT8 | MASTER_VALUE, &masterConfig.eps_interpolation_points, .config.minmax = { 2,  10 } },
 	{ "max_speed_filter",   	    VAR_UINT8 | MASTER_VALUE, &masterConfig.max_speed_filter, .config.minmax = { 0,  255 } },
-	{ "oled_type",   	            VAR_UINT8 | MASTER_VALUE, &masterConfig.oled_type, .config.minmax = { 0,  1 } },
-	{ "tilt_min_angle",   	        VAR_INT8   | MASTER_VALUE, &masterConfig.tilt_min_angle, .config.minmax = { -90,  0 } },
-	{ "tilt_comp_limit",   	        VAR_UINT8  | MASTER_VALUE, &masterConfig.tilt_comp_limit, .config.minmax = { 0,  90 } }
+	{ "oled_type",   	            VAR_UINT8 | MASTER_VALUE, &masterConfig.oled_type, .config.minmax = { 0,  1 } }
 };
 
 #define VALUE_COUNT (sizeof(valueTable) / sizeof(clivalue_t))

@@ -123,6 +123,8 @@ typedef struct master_t {
 	uint16_t tilt0;
 	uint16_t tilt90;
 	uint8_t tilt_max_angle;
+	int8_t tilt_min_angle;                        // how far below the horizon the tilt servo may be commanded: 0 = never below 0°, -N = down to -N° (default -20, issue #2/#169); below 0° the tilt0-tilt90 pulse law extrapolates (pulses below tilt0); servo mechanical travel and antenna clearance must allow it
+	uint8_t tilt_comp_limit;                      // base tilt limit (degrees) for the heading tilt compensation feature (FEATURE_TILT_COMPENSATION, issue #169): 0 = limit disabled (compensate at any tilt), 1-90 = hold the last correction above it (default 30); values near 90 approach the formula degeneracy
 	uint8_t easing;
 	uint8_t easing_steps;
 	uint8_t easing_min_angle;
@@ -156,8 +158,6 @@ typedef struct master_t {
 	int32_t home_lon;
 	int16_t home_alt;
 	uint8_t oled_type;                            // OLED controller: 0 = SSD1306 (default), 1 = SH-1106/SSH1106 (1.3" modules)
-	int8_t tilt_min_angle;                        // how far below the horizon the tilt servo may be commanded: 0 = never below 0°, -N = down to -N° (default -20, issue #2/#169); below 0° the tilt0-tilt90 pulse law extrapolates (pulses below tilt0); servo mechanical travel and antenna clearance must allow it
-	uint8_t tilt_comp_limit;                      // base tilt limit (degrees) for the heading tilt compensation feature (FEATURE_TILT_COMPENSATION, issue #169): 0 = limit disabled (compensate at any tilt), 1-90 = hold the last correction above it (default 30); values near 90 approach the formula degeneracy
 } master_t;
 
 extern master_t masterConfig;
