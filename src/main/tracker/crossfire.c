@@ -107,7 +107,11 @@ void processCrossfireTelemetryFrame()
         telemetry_voltage = (uint16_t) (value * 10);
       break;
     }
-  if(posCount == 2 ) {
+  // Require a real satellite count before declaring a fix, like LTM and PitLab
+  // do: CRSF sources broadcast GPS frames with zero lat/lon while the aircraft
+  // has no fix, and zero passes the 0xFF validity check, which latched protocol
+  // autodetection onto CROSSFIRE with a bogus 0.0000 position (issue #171).
+  if(posCount == 2 && telemetry_sats >= 5) {
     posCount = 0;
     gotFix = true;
     //printf("Sats/Lat/Lon/Alt: %d %d %d %d\n", telemetry_sats, telemetry_lat, telemetry_lon, telemetry_alt);

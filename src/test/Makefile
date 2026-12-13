@@ -584,6 +584,29 @@ $(OBJECT_DIR)/tilt_estimator_unittest : \
 
 	$(CXX) $(CXX_FLAGS) $^ -o $(OBJECT_DIR)/$@
 
+$(OBJECT_DIR)/tracker/crossfire.o : \
+	$(USER_DIR)/tracker/crossfire.c \
+	$(USER_DIR)/tracker/telemetry.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CC) $(C_FLAGS) $(TEST_CFLAGS) -c $(USER_DIR)/tracker/crossfire.c -o $@
+
+$(OBJECT_DIR)/crossfire_unittest.o : \
+	$(TEST_DIR)/crossfire_unittest.cc \
+	$(USER_DIR)/tracker/telemetry.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXX_FLAGS) $(TEST_CFLAGS) -c $(TEST_DIR)/crossfire_unittest.cc -o $@
+
+$(OBJECT_DIR)/crossfire_unittest : \
+	$(OBJECT_DIR)/tracker/crossfire.o \
+	$(OBJECT_DIR)/crossfire_unittest.o \
+	$(OBJECT_DIR)/gtest_main.a
+
+	$(CXX) $(CXX_FLAGS) $^ -o $(OBJECT_DIR)/$@
+
 test: $(TESTS:%=test-%)
 
 test-%: $(OBJECT_DIR)/%
