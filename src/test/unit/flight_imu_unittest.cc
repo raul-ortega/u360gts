@@ -285,7 +285,7 @@ protected:
         testAccRaw[Z] = vec[2];
         for (int i = 0; i < n; i++) {
             testMillis += 1000;
-            tiltCompensationUpdate(true);
+            tiltCompensationUpdate(true, 30);
         }
     }
 };

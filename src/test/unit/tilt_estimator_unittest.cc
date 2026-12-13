@@ -49,6 +49,7 @@ static uint32_t testEnabledSensors = 0;
 static uint32_t testMillis = 0;
 static int16_t testAccRaw[XYZ_AXIS_COUNT];
 static bool testAccReadOk = true;
+static uint8_t testTiltLimitDeg = 30;             // mirrors masterConfig.tilt_comp_limit default
 
 acc_t acc;                                      // defined in sensors/acceleration.c
 sensor_align_e accAlign;                        // defined in sensors/acceleration.c
@@ -95,6 +96,7 @@ protected:
         testEnabledSensors = SENSOR_ACC;
         testMillis = 100000;
         testAccReadOk = true;
+        testTiltLimitDeg = 30;
         accAlign = CW0_DEG;
         acc_1G = ACC_1G_TEST;
         acc.read = fakeAccRead;
@@ -109,7 +111,7 @@ protected:
         testAccRaw[Y] = y;
         testAccRaw[Z] = z;
         testMillis += 1000;
-        tiltCompensationUpdate(true);
+        tiltCompensationUpdate(true, testTiltLimitDeg);
     }
 
     // Feed the same sample n times so the low-pass converges
@@ -199,7 +201,7 @@ TEST_F(TiltEstimatorTest, GuardDisabledZeroesAnglerad)
     anglerad[AI_ROLL] = 1.0f;
     anglerad[AI_PITCH] = -1.0f;
     testMillis += 1000;
-    tiltCompensationUpdate(false);              // feature off
+    tiltCompensationUpdate(false, testTiltLimitDeg);  // feature off
 
     EXPECT_FLOAT_EQ(anglerad[AI_ROLL], 0.0f);
     EXPECT_FLOAT_EQ(anglerad[AI_PITCH], 0.0f);
@@ -214,7 +216,7 @@ TEST_F(TiltEstimatorTest, GuardNoAccelSensorIsNoOp)
     anglerad[AI_ROLL] = 0.5f;
     anglerad[AI_PITCH] = 0.5f;
     testMillis += 1000;
-    tiltCompensationUpdate(true);
+    tiltCompensationUpdate(true, testTiltLimitDeg);
 
     EXPECT_FLOAT_EQ(anglerad[AI_ROLL], 0.5f);   // untouched
     EXPECT_FLOAT_EQ(anglerad[AI_PITCH], 0.5f);
@@ -229,7 +231,7 @@ TEST_F(TiltEstimatorTest, GuardCalibratingMagLeavesAngleradUntouched)
     anglerad[AI_ROLL] = 0.5f;
     anglerad[AI_PITCH] = 0.5f;
     testMillis += 1000;
-    tiltCompensationUpdate(true);
+    tiltCompensationUpdate(true, testTiltLimitDeg);
 
     EXPECT_FLOAT_EQ(anglerad[AI_ROLL], 0.5f);   // untouched
     EXPECT_FLOAT_EQ(anglerad[AI_PITCH], 0.5f);
@@ -238,7 +240,7 @@ TEST_F(TiltEstimatorTest, GuardCalibratingMagLeavesAngleradUntouched)
 TEST_F(TiltEstimatorTest, GuardLargeTiltNeverCapturesReference)
 {
     int16_t x, y, z;
-    tiltedGravity(45.0f, 0.0f, &x, &y, &z);     // beyond the 30 deg limit
+    tiltedGravity(45.0f, 0.0f, &x, &y, &z);     // beyond the default 30 deg limit
 
     // The reference is never captured while the base stays tilted
     feedStable(x, y, z, 10);
@@ -246,17 +248,91 @@ TEST_F(TiltEstimatorTest, GuardLargeTiltNeverCapturesReference)
     EXPECT_FLOAT_EQ(anglerad[AI_PITCH], 0.0f);
 }
 
-TEST_F(TiltEstimatorTest, GuardLargeTiltAfterCapturePassesThrough)
+TEST_F(TiltEstimatorTest, GuardLargeTiltHoldsLastCorrection)
 {
+    // Guard 3 (hold, issue #169 follow-up): beyond the limit the correction
+    // freezes at the last in-limit value instead of snapping to identity.
+    // The EMA tracks the tilt live until the boundary is crossed, so the
+    // held value sits between the mid tilt and the limit -- not exactly the
+    // converged mid value.
     int16_t levelX = 0, levelY = 0, levelZ = ACC_1G_TEST;
+    int16_t midX, midY, midZ;
     int16_t tiltX, tiltY, tiltZ;
-    tiltedGravity(40.0f, 0.0f, &tiltX, &tiltY, &tiltZ);
+    tiltedGravity(20.0f, 0.0f, &midX, &midY, &midZ);    // within the 30 deg limit
+    tiltedGravity(40.0f, 0.0f, &tiltX, &tiltY, &tiltZ); // beyond the limit
 
     feedStable(levelX, levelY, levelZ, 5);      // reference captured at level
-    feedStable(tiltX, tiltY, tiltZ, 30);        // base tilted beyond 30 deg
+    feedStable(midX, midY, midZ, 20);           // converge to 20 deg (in limit)
+    const float midRoll = anglerad[AI_ROLL];
+    ASSERT_NEAR(midRoll, 20.0f * DEG2RAD, 0.5f * DEG2RAD);
 
-    EXPECT_FLOAT_EQ(anglerad[AI_ROLL], 0.0f);   // passthrough
-    EXPECT_FLOAT_EQ(anglerad[AI_PITCH], 0.0f);
+    feedStable(tiltX, tiltY, tiltZ, 30);        // cross the boundary, then hold
+    const float heldRoll = anglerad[AI_ROLL];
+    const float heldPitch = anglerad[AI_PITCH];
+    EXPECT_GT(heldRoll, midRoll);                       // tracked live...
+    EXPECT_LT(heldRoll, 30.5f * DEG2RAD);               // ...up to the limit
+
+    // Frozen: further beyond-limit ticks do not move the correction
+    feedStable(tiltX, tiltY, tiltZ, 20);
+    EXPECT_FLOAT_EQ(anglerad[AI_ROLL], heldRoll);
+    EXPECT_FLOAT_EQ(anglerad[AI_PITCH], heldPitch);
+}
+
+TEST_F(TiltEstimatorTest, GuardCustomLimitTriggersEarlier)
+{
+    // tilt_comp_limit is a parameter: 10 deg compensates 8 deg but holds 15 deg
+    testTiltLimitDeg = 10;
+    int16_t midX, midY, midZ, overX, overY, overZ;
+    tiltedGravity(8.0f, 0.0f, &midX, &midY, &midZ);     // within 10 deg
+    tiltedGravity(15.0f, 0.0f, &overX, &overY, &overZ); // beyond 10 deg
+
+    feedStable(0, 0, ACC_1G_TEST, 5);            // reference at level
+    feedStable(midX, midY, midZ, 20);            // 8 deg compensated
+    const float heldRoll = anglerad[AI_ROLL];
+    ASSERT_GT(heldRoll, 5.0f * DEG2RAD);
+
+    feedStable(overX, overY, overZ, 30);         // 15 deg > limit 10 -> hold
+    EXPECT_FLOAT_EQ(anglerad[AI_ROLL], heldRoll);
+
+    // With the default limit (30 deg) the same 15 deg IS compensated
+    testTiltLimitDeg = 30;
+    tiltReferenceReset();
+    feedStable(0, 0, ACC_1G_TEST, 5);            // re-capture at level
+    feedStable(overX, overY, overZ, 20);         // 15 deg < limit 30
+    EXPECT_NEAR(anglerad[AI_ROLL], 15.0f * DEG2RAD, 0.5f * DEG2RAD);
+}
+
+TEST_F(TiltEstimatorTest, GuardZeroLimitNeverHolds)
+{
+    // tilt_comp_limit = 0: the limit is disabled, 45 deg is compensated
+    testTiltLimitDeg = 0;
+    int16_t tiltX, tiltY, tiltZ;
+    tiltedGravity(45.0f, 0.0f, &tiltX, &tiltY, &tiltZ);
+
+    feedStable(0, 0, ACC_1G_TEST, 5);            // reference at level
+    feedStable(tiltX, tiltY, tiltZ, 30);         // 45 deg: no hold
+    EXPECT_NEAR(anglerad[AI_ROLL], 45.0f * DEG2RAD, 1.0f * DEG2RAD);
+}
+
+TEST_F(TiltEstimatorTest, GuardRecoveryAfterHoldResumesLiveEstimate)
+{
+    // Beyond the limit the correction holds (a real value, not the identity
+    // zero); back in range it resumes the LIVE estimate -- the recovery
+    // transient is bounded by the tilt change, unlike the old identity snap
+    // (which would have jumped held -> 0 -> live)
+    int16_t midX, midY, midZ, bigX, bigY, bigZ, backX, backY, backZ;
+    tiltedGravity(20.0f, 0.0f, &midX, &midY, &midZ);
+    tiltedGravity(40.0f, 0.0f, &bigX, &bigY, &bigZ);
+    tiltedGravity(25.0f, 0.0f, &backX, &backY, &backZ);
+
+    feedStable(0, 0, ACC_1G_TEST, 5);            // reference at level
+    feedStable(midX, midY, midZ, 20);            // 20 deg compensated
+    feedStable(bigX, bigY, bigZ, 30);            // beyond limit -> hold
+    const float heldRoll = anglerad[AI_ROLL];
+    ASSERT_GT(heldRoll, 0.0f);                   // held a real correction
+
+    feedStable(backX, backY, backZ, 30);         // back in range -> live 25 deg
+    EXPECT_NEAR(anglerad[AI_ROLL], 25.0f * DEG2RAD, 0.5f * DEG2RAD);
 }
 
 TEST_F(TiltEstimatorTest, NormGuardFreezesLastGoodEstimate)
@@ -339,18 +415,18 @@ TEST_F(TiltEstimatorTest, RateGateSkipsUpdatesFasterThanInterval)
 
     // First update at the current clock: captures the level reference
     testAccRaw[X] = 0; testAccRaw[Y] = 0; testAccRaw[Z] = ACC_1G_TEST;
-    tiltCompensationUpdate(true);
+    tiltCompensationUpdate(true, testTiltLimitDeg);
     ASSERT_EQ(anglerad[AI_ROLL], 0.0f);
 
     // 50 ms later with a new gravity vector: below the 100 ms gate, skipped
     testMillis += 50;
     testAccRaw[X] = rollX; testAccRaw[Y] = rollY; testAccRaw[Z] = rollZ;
-    tiltCompensationUpdate(true);
+    tiltCompensationUpdate(true, testTiltLimitDeg);
     EXPECT_FLOAT_EQ(anglerad[AI_ROLL], 0.0f);   // not updated
 
     // After the gate opens the update runs (EMA first step toward the tilted sample)
     testMillis += 100;
-    tiltCompensationUpdate(true);
+    tiltCompensationUpdate(true, testTiltLimitDeg);
     EXPECT_GT(anglerad[AI_ROLL], 0.0f);
 }
 
@@ -369,7 +445,7 @@ static float servoModelResidual(float cmdRad, float rollRad, float pitchRad,
 
 TEST_F(TiltEstimatorTest, ServoCommandIsIdentityWithoutTilt)
 {
-    // anglerad zero (feature off / passthrough / no accel): the command is
+    // anglerad zero (feature off / no accel data): the command is
     // the target unchanged, for any elevation and azimuth
     float headings[] = { 0.0f, 45.0f * DEG2RAD, 90.0f * DEG2RAD, 3.0f };
     float targets[]  = { 0.0f, 10.0f * DEG2RAD, 45.0f * DEG2RAD, 90.0f * DEG2RAD };
@@ -451,25 +527,35 @@ TEST_F(TiltEstimatorTest, ServoCommandFollowsEstimatorOutput)
                                    0.0f, target), 0.0f, 0.001f);
 }
 
-TEST_F(TiltEstimatorTest, ServoCommandPassthroughWhenTiltLimitExceeded)
+TEST_F(TiltEstimatorTest, ServoCommandHeldCorrectionWhenTiltLimitExceeded)
 {
-    // Guard 3 (passthrough beyond 30 deg) zeroes anglerad: identity command
+    // Guard 3 (hold beyond the limit): the servo command keeps compensating
+    // with the held (last in-limit) correction instead of snapping to identity
     feedStable(0, 0, ACC_1G_TEST, 5);           // reference captured at level
 
-    int16_t bigX, bigY, bigZ;
-    tiltedGravity(40.0f, 0.0f, &bigX, &bigY, &bigZ);    // beyond the limit
+    int16_t midX, midY, midZ, bigX, bigY, bigZ;
+    tiltedGravity(20.0f, 0.0f, &midX, &midY, &midZ);    // within the limit
+    tiltedGravity(40.0f, 0.0f, &bigX, &bigY, &bigZ);   // beyond the limit
+    feedStable(midX, midY, midZ, 20);
     feedStable(bigX, bigY, bigZ, 30);
+    const float heldRoll = anglerad[AI_ROLL];
+    ASSERT_GT(heldRoll, 0.0f);                         // not the identity zero
+    EXPECT_LT(heldRoll, 30.5f * DEG2RAD);              // frozen below the limit
 
-    ASSERT_FLOAT_EQ(anglerad[AI_ROLL], 0.0f);
-    EXPECT_NEAR(tiltServoElevationCommand(30.0f * DEG2RAD, 1.0f),
-                30.0f * DEG2RAD, 0.001f);
+    // The command must satisfy the servo model with the HELD tilt (a positive
+    // roll at H = 0 puts it above the target -- not the identity target)
+    const float target = 30.0f * DEG2RAD;
+    const float cmd = tiltServoElevationCommand(target, 0.0f);
+    EXPECT_GT(cmd, target);
+    EXPECT_NEAR(servoModelResidual(cmd, heldRoll, anglerad[AI_PITCH],
+                                   0.0f, target), 0.0f, 0.001f);
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandPipelineIdentityIsBitExact)
 {
     // The calcTilt() hook rounds the corrected command to whole degrees
     // (map() takes longs). Replicate that arithmetic here: with anglerad
-    // zero (feature off / passthrough / no accel), the whole pipeline
+    // zero (feature off / no accel data), the whole pipeline
     // deg -> rad -> command -> deg -> round must return each whole degree
     // unchanged, for any azimuth. Guards the identity property the hook
     // relies on against the libm round-trip error (~1e-5 deg, far below the
