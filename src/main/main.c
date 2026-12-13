@@ -375,6 +375,10 @@ void init(void)
 #endif
     if (i2cBusReady && !feature(FEATURE_DISPLAY) && i2cProbe(OLED_I2C_ADDRESS)) {
         featureSet(FEATURE_DISPLAY);
+        // feature() reads the latch taken at the top of init(), so refresh
+        // it -- otherwise the displayInit() below would still see the
+        // feature as off and the OLED would stay dark.
+        latchActiveFeatures();
     }
 #endif
 
