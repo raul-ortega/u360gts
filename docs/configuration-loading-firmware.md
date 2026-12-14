@@ -34,6 +34,13 @@ If something went wrong an error message will be shown on the bar. Please read c
 12. Disconnect the usb cable.
 13. **Remove the jumper** from the boot pins.
 
+Note for firmware 12.0.0 and newer: the configuration storage layout changed
+(EEPROM_CONF_VERSION 108). Configurations saved by older firmware versions are
+**rejected** on flash. After flashing 12.0.0 or newer (especially with the
+**Full chip erase** option) you must reconfigure the tracker from scratch. Use
+[u360gts configurator 5.0.0](https://github.com/raul-ortega/u360gts-configurator/releases/latest)
+or newer with firmware 12.0.0 or newer.
+
 ### Connecting for the First Time.
 
 Please, follow this instructions for connecting to the board from u360gts configurator:

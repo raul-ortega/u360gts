@@ -91,6 +91,7 @@ Enable or disable features with the `feature` command.
 | `EPS` | 12 | Estimated Position System |
 | `RSSI_ADC` | 13 | RSSI via ADC |
 | `AUTODETECT` | 14 | Auto-detect telemetry protocol |
+| `TILT_COMPENSATION` | 15 | Tilt compensation on a tilted base (heading + tilt servo) |
 
 Usage: `feature GPS` enables GPS, `feature -GPS` disables it.
 
@@ -127,6 +128,8 @@ Use `set` to list all parameters or `set <name>=<value>` to change one. Partial 
 | `tilt0` | 0 - 3000 | 1500 | Tilt pulse at horizon |
 | `tilt90` | 0 - 3000 | 2000 | Tilt pulse at 90 degrees |
 | `tilt_max_angle` | 0 - 90 | 90 | Maximum tilt angle |
+| `tilt_min_angle` | -90 - 0 | -20 | Lowest commanded tilt angle; negative values extrapolate the pulse law below `tilt0` |
+| `tilt_comp_limit` | 0 - 90 | 30 | Base tilt limit for tilt compensation (0 = limit disabled) |
 
 ### PID controller
 

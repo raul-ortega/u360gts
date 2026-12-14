@@ -52,6 +52,10 @@ You can also configure and interact with the antenna tracker through a Command L
 
 The tilt movement has been improved by adding easing effects at the beginning and smoothing at the end. This will avoid damaging the tilt servo and other mechanisms when using heavy and larger antennas. This feature doesn't affect the accuracy and speed of the movements of the pan servo.
 
+**TILT COMPENSATION**
+
+When the tracker base is not level (sloped ground, vehicle mount), an optional compensation feature keeps the antenna pointing accurate: the heading estimate is corrected from the accelerometer-based tilt estimate, and the tilt servo elevation command is corrected too, so the arm keeps the commanded elevation on a tilted base. Enable it with the `TILT_COMPENSATION` feature; see [Tilt compensation](configuration-tilt-compensation.md) for details.
+
 **AUTOMATIC HOME POSITION**
 
 You can connect an NMEA or UBLOX GPS to the controller to automatically set the home position without your aircraft needing a valid GPS fix. It will still be possible to reset the home position in case you move the tracker around after powering it up.

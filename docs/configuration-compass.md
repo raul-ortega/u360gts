@@ -160,13 +160,19 @@ to **all** the sensors (mag, gyro and accel):
 - `align_board_yaw` (degrees, -180..360)
 
 For example, to mount the board vertically (nose up) set `align_board_pitch` to
-90. You can set them from the CLI or in the Configurator, under *Configuration
-→ Board and Sensor Alignment*. **Save and reboot** for the changes to take
-effect.
+90. You can set them from the CLI or in the Configurator (in 5.0.0 under the
+*Setup* tab, *Mag* section; in older versions under *Configuration → Board and
+Sensor Alignment*). **Save and reboot** for the changes to take effect.
 
 Note: board alignment rotates the whole sensor frame, so use it when the
 **entire board** is mounted at an angle. If only an external magnetometer is
 rotated or flipped while the board stays level, use `align_mag` instead.
+
+Note: a board **rotation** (including yaw rotation, e.g. a board mounted
+rotated inside the box) must be declared here with `align_board_yaw` — do not
+compensate it with the `offset` parameter. `offset` is only for fine-tuning a
+residual heading error that remains after the calibration (see
+[configuration-offset.md](configuration-offset.md)).
 
 #### Verifying and tuning a non-standard mounting
 
