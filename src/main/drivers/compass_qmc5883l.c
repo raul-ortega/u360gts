@@ -103,7 +103,8 @@ bool qmc5883lRead(int16_t *magData)
 
     bool ack = i2cRead(QMC5883L_MAG_I2C_ADDRESS, QMC5883L_REG_STATUS, 1, &status);
 
-    if (!ack || (status & 0x04) == 0) {
+    // Status register 0x06: bit 0 = DRDY (data ready), bit 1 = OVL, bit 2 = DOR (data skipped)
+    if (!ack || (status & 0x01) == 0) {
         return false;
     }
 
