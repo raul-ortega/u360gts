@@ -585,8 +585,7 @@ void calcTilt(void) {
   // the identity case (feature off / no accel) exact regardless of the
   // libm round-trip error.
   if (feature(FEATURE_TILT_COMPENSATION)) {
-    tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget),
-                   toRad(trackerPosition.heading / 10.0f)));
+    tiltTarget = toDeg(tiltServoElevationCommand(toRad(tiltTarget)));
     tiltTarget = (float)((int)(tiltTarget + 0.5f));
     if (tiltTarget < (float)masterConfig.tilt_min_angle)
       tiltTarget = (float)masterConfig.tilt_min_angle;

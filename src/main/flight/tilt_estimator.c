@@ -227,26 +227,29 @@ void tiltCompensationUpdate(bool enabled, uint8_t tiltLimitDeg)
     anglerad[AI_PITCH] = pitch - referencePitch;
 }
 
-float tiltServoElevationCommand(float targetElevationRad, float headingRad)
+float tiltServoElevationCommand(float targetElevationRad)
 {
     // First-order elevation error introduced by the base tilt at the
     // commanded elevation:
     //   sin(E_actual) ~ sin(cmd) + cos(cmd) * K
-    //   K = -(dPitch * sin(heading) + dRoll * cos(heading))
+    //   K = -dPitch
+    // The controller board is mounted on the pan and rotates with the
+    // azimuth; its forward axis is the antenna pointing direction, so the
+    // accelerometer frame is already aligned with the pointing frame at every
+    // azimuth. A base tilt toward/away from the target ("forward"/"backward")
+    // shows up as pitch and shifts the antenna elevation; a sideways tilt
+    // (roll) only rolls the antenna about its boresight and leaves the
+    // elevation unchanged to first order. The sin/cos(heading) projection of
+    // the first draft only applies when the board is fixed to the base (bench
+    // sweep, issue #169).
     // Solve sin(cmd) + K * cos(cmd) = sin(target) for cmd (exact within the
     // first-order model; identity when K = 0, i.e. feature off or no accel
     // data, where anglerad[] stays zero):
     //   cmd = asin(sin(target) / sqrt(1 + K^2)) - atan2(K, 1)
     //
-    // Sign convention: the coupling enters negated with respect to the first
-    // draft of the model. Hardware verification by the maintainer (issue
-    // #169, bench test 2026-12-11) showed the tilt arm moving opposite to the
-    // required correction; negating K fixes the direction for every azimuth
-    // and for both roll and pitch. The identity case (K = 0) is unaffected.
-    float dRoll = anglerad[AI_ROLL];
-    float dPitch = anglerad[AI_PITCH];
-
-    float K = -(dPitch * sinf(headingRad) + dRoll * cosf(headingRad));
+    // Sign: tilting the base forward raises dPitch and the arm must go up, so
+    // K = -dPitch (bench sign fix, issue #169). Identity (K = 0) is unaffected.
+    float K = -anglerad[AI_PITCH];
     float sinTarget = sinf(targetElevationRad);
     return asinf(sinTarget / sqrtf(1.0f + K * K)) - atan2f(K, 1.0f);
 }

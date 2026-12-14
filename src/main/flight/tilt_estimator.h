@@ -49,12 +49,14 @@ void tiltReferenceReset(void);
 // its command is interpreted in the base frame, so a tilted base shifts the
 // antenna elevation relative to the horizon. Returns the elevation command
 // (radians) that makes the actual elevation match targetElevationRad despite
-// the base tilt. headingRad is the current pointing azimuth (the tilt axis
-// rotates with the pan). Uses the same relative tilt as imuCalculateHeading()
-// (anglerad[]), so the feature guards apply identically: returns
-// targetElevationRad when the feature is off, there is no accelerometer, or
-// the estimate is in passthrough (anglerad zero). First-order model:
-// sin(E) ~ sin(cmd) + cos(cmd) * K, with the coupling negated per the bench
-// sign fix (issue #169):
-// K = -(pitch * sin(headingRad) + roll * cos(headingRad)), solved for cmd.
-float tiltServoElevationCommand(float targetElevationRad, float headingRad);
+// the base tilt. The controller board is mounted on the pan and rotates with
+// the azimuth, so its accelerometer frame (after alignSensors) is aligned with
+// the pointing direction at every azimuth: a tilt toward/away from the target
+// maps to pitch and a sideways tilt maps to roll. Only pitch changes the
+// antenna elevation (to first order), so no heading is needed. Uses the same
+// relative tilt as imuCalculateHeading() (anglerad[]), so the feature guards
+// apply identically: returns targetElevationRad when the feature is off,
+// there is no accelerometer, or the estimate is in passthrough (anglerad
+// zero). First-order model sin(E) ~ sin(cmd) + cos(cmd) * K with
+// K = -pitch (bench sign fix, issue #169), solved for cmd.
+float tiltServoElevationCommand(float targetElevationRad);

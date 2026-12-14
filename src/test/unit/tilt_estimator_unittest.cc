@@ -432,99 +432,108 @@ TEST_F(TiltEstimatorTest, RateGateSkipsUpdatesFasterThanInterval)
 
 // --- tilt servo elevation compensation (issue #169 extension) ----------------
 
-// The implementation negates the coupling (bench sign fix, issue #169):
-// the command solves sin(cmd) - cos(cmd) * K = sin(target) with the
-// un-negated K = pitch * sin(H) + roll * cos(H); check the residual of
-// that equation.
-static float servoModelResidual(float cmdRad, float rollRad, float pitchRad,
-                                float headingRad, float targetRad)
+// The board rotates with the pan, so its forward axis is the pointing
+// direction: a base tilt toward/away from the target is pitch, and only pitch
+// changes the elevation. The command solves sin(cmd) + cos(cmd) * K = sin(target)
+// with K = -pitch (bench sign fix, issue #169); check the residual.
+static float servoModelResidual(float cmdRad, float pitchRad, float targetRad)
 {
-    float K = pitchRad * sinf(headingRad) + rollRad * cosf(headingRad);
-    return sinf(cmdRad) - cosf(cmdRad) * K - sinf(targetRad);
+    float K = -pitchRad;
+    return sinf(cmdRad) + cosf(cmdRad) * K - sinf(targetRad);
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandIsIdentityWithoutTilt)
 {
     // anglerad zero (feature off / no accel data): the command is
-    // the target unchanged, for any elevation and azimuth
-    float headings[] = { 0.0f, 45.0f * DEG2RAD, 90.0f * DEG2RAD, 3.0f };
+    // the target unchanged, for any elevation
     float targets[]  = { 0.0f, 10.0f * DEG2RAD, 45.0f * DEG2RAD, 90.0f * DEG2RAD };
 
-    for (unsigned i = 0; i < sizeof(headings) / sizeof(headings[0]); i++) {
-        for (unsigned j = 0; j < sizeof(targets) / sizeof(targets[0]); j++) {
-            EXPECT_NEAR(tiltServoElevationCommand(targets[j], headings[i]),
-                        targets[j], 0.001f);
-        }
+    for (unsigned j = 0; j < sizeof(targets) / sizeof(targets[0]); j++) {
+        EXPECT_NEAR(tiltServoElevationCommand(targets[j]), targets[j], 0.001f);
     }
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandSolvesFirstOrderModel)
 {
-    // Pure roll and pure pitch: the command must solve the model equation
-    // across the whole azimuth range
-    float target = 30.0f * DEG2RAD;
+    // Pure pitch: the command must solve the model equation for forward and
+    // backward tilts of any magnitude, across the elevation range
+    float targets[] = { 0.0f, 30.0f * DEG2RAD, 60.0f * DEG2RAD };
+    float pitches[] = { -15.0f * DEG2RAD, -5.0f * DEG2RAD,
+                        5.0f * DEG2RAD, 15.0f * DEG2RAD };
 
-    anglerad[AI_ROLL] = 10.0f * DEG2RAD;
-    anglerad[AI_PITCH] = 0.0f;
-    for (float h = 0.0f; h < 6.2f; h += 0.3f) {
-        float cmd = tiltServoElevationCommand(target, h);
-        EXPECT_NEAR(servoModelResidual(cmd, anglerad[AI_ROLL], 0.0f, h, target),
-                    0.0f, 0.001f);
+    for (unsigned i = 0; i < sizeof(pitches) / sizeof(pitches[0]); i++) {
+        anglerad[AI_ROLL] = 0.0f;
+        anglerad[AI_PITCH] = pitches[i];
+        for (unsigned j = 0; j < sizeof(targets) / sizeof(targets[0]); j++) {
+            float cmd = tiltServoElevationCommand(targets[j]);
+            EXPECT_NEAR(servoModelResidual(cmd, pitches[i], targets[j]),
+                        0.0f, 0.001f);
+        }
     }
+}
 
-    anglerad[AI_ROLL] = 0.0f;
-    anglerad[AI_PITCH] = -8.0f * DEG2RAD;
-    target = 60.0f * DEG2RAD;
-    for (float h = 0.0f; h < 6.2f; h += 0.3f) {
-        float cmd = tiltServoElevationCommand(target, h);
-        EXPECT_NEAR(servoModelResidual(cmd, 0.0f, anglerad[AI_PITCH], h, target),
-                    0.0f, 0.001f);
+TEST_F(TiltEstimatorTest, ServoCommandIgnoresRoll)
+{
+    // A sideways base tilt only rolls the antenna about its boresight and does
+    // not change the elevation: a pure roll must leave the command at target
+    // (the old heading-projected model wrongly moved the arm here).
+    anglerad[AI_PITCH] = 0.0f;
+    float rolls[] = { -25.0f * DEG2RAD, -10.0f * DEG2RAD,
+                       10.0f * DEG2RAD,  25.0f * DEG2RAD };
+    float target = 35.0f * DEG2RAD;
+
+    for (unsigned i = 0; i < sizeof(rolls) / sizeof(rolls[0]); i++) {
+        anglerad[AI_ROLL] = rolls[i];
+        EXPECT_NEAR(tiltServoElevationCommand(target), target, 1e-6f);
     }
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandDirectionAndBounds)
 {
-    // With the negated coupling (bench sign fix, issue #169), a positive
-    // roll at H = 0 puts the command above the target; at H = 180 (negative
-    // coupling) below. First-order magnitude bound with slack for the
-    // second-order term of the exact solve (CONTRACT.md sections 11.1/13).
-    float roll10 = 10.0f * DEG2RAD;
+    // Bench expectation (issue #169): tilting the base toward the target
+    // (nose-down, positive pitch) raises the arm (cmd above target); tilting
+    // away (negative pitch) lowers it (cmd below target). First-order
+    // magnitude with slack for the second-order term of the exact solve
+    // (CONTRACT.md sections 11.1/13).
+    float pitch10 = 10.0f * DEG2RAD;
     float target = 45.0f * DEG2RAD;
 
-    anglerad[AI_ROLL] = roll10;
-    anglerad[AI_PITCH] = 0.0f;
+    anglerad[AI_ROLL] = 0.0f;
 
-    // H = 0: coupling +roll10 enters negated -> cmd above the target
-    float cmd = tiltServoElevationCommand(target, 0.0f);
+    // Forward (nose-down): arm up
+    anglerad[AI_PITCH] = pitch10;
+    float cmd = tiltServoElevationCommand(target);
     EXPECT_GT(cmd, target);
-    EXPECT_LT(cmd, target + roll10 + 0.02f);
+    EXPECT_LT(cmd, target + pitch10 + 0.02f);
 
-    // H = 180 deg: coupling -roll10 -> cmd below the target
-    cmd = tiltServoElevationCommand(target, 180.0f * DEG2RAD);
+    // Backward (nose-up): arm down
+    anglerad[AI_PITCH] = -pitch10;
+    cmd = tiltServoElevationCommand(target);
     EXPECT_LT(cmd, target);
-    EXPECT_GT(cmd, target - roll10 - 0.02f);
+    EXPECT_GT(cmd, target - pitch10 - 0.02f);
 
-    // H = 90 deg: zero coupling for a pure roll -> identity
-    EXPECT_NEAR(tiltServoElevationCommand(target, 90.0f * DEG2RAD),
-                target, 0.001f);
+    // No pitch: identity
+    anglerad[AI_PITCH] = 0.0f;
+    EXPECT_NEAR(tiltServoElevationCommand(target), target, 0.001f);
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandFollowsEstimatorOutput)
 {
-    // Integration: roll the base 10 deg since a level reference, then the
-    // servo command must reflect the anglerad written by the estimator
-    int16_t rollX, rollY, rollZ;
-    tiltedGravity(10.0f, 0.0f, &rollX, &rollY, &rollZ);
+    // Integration: tilt the base 10 deg toward the target since a level
+    // reference (nose-down = positive pitch), then the servo command must
+    // reflect the anglerad written by the estimator and raise the arm
+    int16_t pitchX, pitchY, pitchZ;
+    tiltedGravity(0.0f, 10.0f, &pitchX, &pitchY, &pitchZ);
 
     feedStable(0, 0, ACC_1G_TEST, 5);           // reference captured at level
-    feedStable(rollX, rollY, rollZ, 30);        // base rolled 10 deg
+    feedStable(pitchX, pitchY, pitchZ, 30);     // base pitched 10 deg forward
 
-    ASSERT_GT(anglerad[AI_ROLL], 0.0f);
+    ASSERT_GT(anglerad[AI_PITCH], 0.0f);
     float target = 30.0f * DEG2RAD;
-    float cmd = tiltServoElevationCommand(target, 0.0f);
-    EXPECT_GT(cmd, target);                     // positive roll at H = 0
-    EXPECT_NEAR(servoModelResidual(cmd, anglerad[AI_ROLL], anglerad[AI_PITCH],
-                                   0.0f, target), 0.0f, 0.001f);
+    float cmd = tiltServoElevationCommand(target);
+    EXPECT_GT(cmd, target);                     // forward tilt raises the arm
+    EXPECT_NEAR(servoModelResidual(cmd, anglerad[AI_PITCH], target),
+                0.0f, 0.001f);
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandHeldCorrectionWhenTiltLimitExceeded)
@@ -534,21 +543,20 @@ TEST_F(TiltEstimatorTest, ServoCommandHeldCorrectionWhenTiltLimitExceeded)
     feedStable(0, 0, ACC_1G_TEST, 5);           // reference captured at level
 
     int16_t midX, midY, midZ, bigX, bigY, bigZ;
-    tiltedGravity(20.0f, 0.0f, &midX, &midY, &midZ);    // within the limit
-    tiltedGravity(40.0f, 0.0f, &bigX, &bigY, &bigZ);   // beyond the limit
+    tiltedGravity(0.0f, 20.0f, &midX, &midY, &midZ);    // within the limit
+    tiltedGravity(0.0f, 40.0f, &bigX, &bigY, &bigZ);    // beyond the limit
     feedStable(midX, midY, midZ, 20);
     feedStable(bigX, bigY, bigZ, 30);
-    const float heldRoll = anglerad[AI_ROLL];
-    ASSERT_GT(heldRoll, 0.0f);                         // not the identity zero
-    EXPECT_LT(heldRoll, 30.5f * DEG2RAD);              // frozen below the limit
+    const float heldPitch = anglerad[AI_PITCH];
+    ASSERT_GT(heldPitch, 0.0f);                         // not the identity zero
+    EXPECT_LT(heldPitch, 30.5f * DEG2RAD);              // frozen below the limit
 
-    // The command must satisfy the servo model with the HELD tilt (a positive
-    // roll at H = 0 puts it above the target -- not the identity target)
+    // The command must satisfy the servo model with the HELD pitch (a forward
+    // tilt puts it above the target -- not the identity target)
     const float target = 30.0f * DEG2RAD;
-    const float cmd = tiltServoElevationCommand(target, 0.0f);
+    const float cmd = tiltServoElevationCommand(target);
     EXPECT_GT(cmd, target);
-    EXPECT_NEAR(servoModelResidual(cmd, heldRoll, anglerad[AI_PITCH],
-                                   0.0f, target), 0.0f, 0.001f);
+    EXPECT_NEAR(servoModelResidual(cmd, heldPitch, target), 0.0f, 0.001f);
 }
 
 TEST_F(TiltEstimatorTest, ServoCommandPipelineIdentityIsBitExact)
@@ -557,13 +565,13 @@ TEST_F(TiltEstimatorTest, ServoCommandPipelineIdentityIsBitExact)
     // (map() takes longs). Replicate that arithmetic here: with anglerad
     // zero (feature off / no accel data), the whole pipeline
     // deg -> rad -> command -> deg -> round must return each whole degree
-    // unchanged, for any azimuth. Guards the identity property the hook
-    // relies on against the libm round-trip error (~1e-5 deg, far below the
-    // 0.5 deg rounding boundary).
+    // unchanged. Guards the identity property the hook relies on against the
+    // libm round-trip error (~1e-5 deg, far below the 0.5 deg rounding
+    // boundary).
     const float pi = 3.14159265358979f;
     for (int deg = 0; deg <= 90; deg++) {
         float rad = (float)deg * pi / 180.0f;                 // toRad
-        float cmd = tiltServoElevationCommand(rad, 1.0f);
+        float cmd = tiltServoElevationCommand(rad);
         float corrected = cmd * 180.0f / pi;                  // toDeg
         corrected = (float)((int)(corrected + 0.5f));         // round (hook)
         EXPECT_EQ(corrected, (float)deg);
