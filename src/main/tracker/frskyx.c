@@ -271,10 +271,12 @@ void processSportPacket(uint8_t *packet)
     	  sats = (uint8_t) (SPORT_DATA_U32(packet) & bitmask(4,0));
     	  //telemetry.gpsAlt = bit32.extract(VALUE,24,7) * (10^bit32.extract(VALUE,22,2)) * (bit32.extract(VALUE,31,1) == 1 and -1 or 1) -- dm
 		  uint16_t msl_dc, msl_x, msl_sgn;
+		  // msl_x is a 2-bit exponent (0-3): exact powers of ten, no libm pow.
+		  static const float msl_pow10[] = { 1.0f, 10.0f, 100.0f, 1000.0f };
 		  msl_dc = (SPORT_DATA_U32(packet) & bitmask(7,24)) >> 24;
 		  msl_x = (SPORT_DATA_U32(packet) & bitmask(2,22)) >> 22;
 		  msl_sgn = (SPORT_DATA_U32(packet) & bitmask(1,31)) >> 31;
-		  telemetry_alt = (int16_t) (msl_dc * pow(10,msl_x) * 0.1 * (msl_sgn == 1?-1:1));
+		  telemetry_alt = (int16_t) (msl_dc * msl_pow10[msl_x] * 0.1f * (msl_sgn == 1?-1:1));
     	  gotAlt = true;
       }
       break;

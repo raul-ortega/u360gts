@@ -115,13 +115,31 @@ float easeOutQuart(float t, float b, float c, float d) {
 
 float easeOutCirc(float t, float b, float c, float d) {
 	t /= d/2;
-	if (t < 1) return -c/2 * (sqrt(1 - t*t) - 1) + b;
+	if (t < 1) return -c/2 * (sqrtf(1 - t*t) - 1) + b;
 	t -= 2;
-	return c/2 * (sqrt(1 - t*t) + 1) + b;
+	return c/2 * (sqrtf(1 - t*t) + 1) + b;
 }
 
 float easeOutExpo(float t, float b, float c, float d) {
-	return (t==d) ? b+c : c * (-pow(2, -10 * t/d) + 1) + b;
+	float y, w, p;
+	int n;
+	union { int32_t bits; float value; } pow2;
+	if (t == d) return b + c;
+	// 2^(-10*t/d) with the exponent y in (-10, 0]: split into an exact
+	// power-of-two part 2^n (n = trunc(y), built from the IEEE-754 exponent
+	// field) and 2^(-w) with w = -frac(y) in [0, 1), evaluated by a degree-4
+	// polynomial (max absolute error ~2e-6 on [0, 1)). Avoids dragging the
+	// double-precision libm pow chain into the build (dead-code cleanup).
+	y = -10.0f * t / d;
+	n = (int)y;
+	w = (float)n - y;
+	pow2.bits = (127 + n) << 23;
+	p = 6.835154727e-03f;
+	p = p * w - 5.321311779e-02f;
+	p = p * w + 2.394306036e-01f;
+	p = p * w - 6.930489339e-01f;
+	p = p * w + 9.999980398e-01f;
+	return c * (-(pow2.value * p) + 1) + b;
 }
 
 float easeOutCubic(float t, float b, float c, float d) {

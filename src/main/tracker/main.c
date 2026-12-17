@@ -576,7 +576,7 @@ void calcTilt(void) {
     targetPosition.distance = 1;
   }
 
-  tiltTarget = toDeg(atan((float)(targetPosition.alt - trackerPosition.alt) / targetPosition.distance));
+  tiltTarget = toDeg(atanf((float)(targetPosition.alt - trackerPosition.alt) / targetPosition.distance));
 
   if (tiltTarget < (float)masterConfig.tilt_min_angle)
     tiltTarget = (float)masterConfig.tilt_min_angle;

@@ -167,12 +167,12 @@ void epsVectorEstimate(epsVector_t *last, epsVector_t *current, epsVector_t *est
 	//
 	headingRadians = radians(estimatedHeading);
 	//
-	lat2 = asin(sin(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F))*cos(angularDistance) + cos(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F))*sin(angularDistance)*cos(headingRadians));
-	x = cos(angularDistance) - sin(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F)) * sin(lat2);
-	y = sin(headingRadians) * sin(angularDistance) * cos(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F));
-	lon2 = radians(current->lon/TELEMETRY_LATLON_DIVIDER_F) + atan2(y, x);
+	lat2 = asinf(sinf(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F))*cosf(angularDistance) + cosf(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F))*sinf(angularDistance)*cosf(headingRadians));
+	x = cosf(angularDistance) - sinf(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F)) * sinf(lat2);
+	y = sinf(headingRadians) * sinf(angularDistance) * cosf(radians(current->lat/TELEMETRY_LATLON_DIVIDER_F));
+	lon2 = radians(current->lon/TELEMETRY_LATLON_DIVIDER_F) + atan2f(y, x);
 	lat2 = degrees(lat2);
-	lon2 = fmod(degrees(lon2) + 540,360)-180;
+	lon2 = fmodf(degrees(lon2) + 540,360)-180;
 	//
 	estimated->lat = lat2 * TELEMETRY_LATLON_DIVIDER_I;
 	estimated->lon = lon2 * TELEMETRY_LATLON_DIVIDER_I;
