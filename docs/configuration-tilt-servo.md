@@ -28,6 +28,12 @@ Here are the configuration parameters that allow you to customize the tilt servo
   - Valid Range: 0 to 90
   - Configures the maximum angle to which the tilt servo can be tilted. This limits the tilt range.
 
+- **tilt_min_angle** (firmware 12.0.0 and newer)
+  - Type: Integer
+  - Valid Range: -90 to 0
+  - Default: **-20**
+  - Lowest *commanded* elevation in degrees. Negative values let the tilt servo point below the horizon: the `tilt0`-`tilt90` pulse law extrapolates below `tilt0` with the same slope (issue #2), e.g. -22° commands a pulse below `tilt0`. Set to `0` to restore the historical behavior (never below 0°). Make sure the servo travel and the antenna clearance allow it. See also [Tilt compensation](configuration-tilt-compensation.md), which adds the live base-tilt correction on top of this law.
+
 ## Easing Effect
 
 The u360gts firmware provides a smoothing effect for the tilt servo's movement, especially useful for large antennas. This smoothing effect involves the tilt servo moving with deceleration towards the end, creating a damping effect.

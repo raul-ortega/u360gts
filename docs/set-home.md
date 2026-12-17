@@ -57,7 +57,7 @@ Here's an example of setting the HOME position:
 
 4. I press the button once (a single press).
 
-5. The display shows "HOME SET <AIRCRAFT>"
+5. The display shows "HOME SET <AC>" (since firmware 12.0.0 the label was shortened from `<AIRCRAFT>` to `<AC>` to fit the status glyph; see [Telemetry screen](display-telemetry.md))
 
 6. I increase the throttle of the simulator (or initiate the takeoff of our model aircraft).
 
@@ -103,7 +103,7 @@ The process of establishing the HOME position will start again, allowing you to 
 
 ## Restore Last Known Home Position
 
-If enabled, the antenna tracker will store the home position in the non volatile memory once it has been established. If durin tracking a power reset ocurrs (e.g the users replaces the battery), the home position will be restored (HOME SET LAST will be shown on display) and tracking will continue normally without the need of landing.
+If enabled, the antenna tracker will store the home position in the non volatile memory once it has been established. If durin tracking a power reset ocurrs (e.g the users replaces the battery), the home position will be restored (HOME SET <LAST> will be shown on display) and tracking will continue normally without the need of landing. Since firmware 12.0.0 the stored home is also restored with a valid target/velocity state when `max_speed_filter` is set (issue #173: previously the speed filter rejected every fix against the uninitialized (0,0) target, so distance/azimuth stayed at 0 and tracking never started).
 
 This functionality may be enabled by setting **restore_last_home** parameter to ON. After enabled, home_lat, home_lon and home_alt provide 0 values by default. Once home position is set, either from telemetry, gps or by pressing the home button, the antenna tracker will store the home position values on those parameters. After a power reset, the antenna tracker will read the stored values and restore the home position.
 

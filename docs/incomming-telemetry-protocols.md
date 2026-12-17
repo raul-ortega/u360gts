@@ -21,4 +21,11 @@ The default protocol when the system is first started is GPS TELEMETRY, with a b
 
 You can select the desired protocol from the configuration menu mode on the display or from CLI mode.
 
+### Behavior notes (firmware 12.0.0)
+
+- **AUTODETECT shows the protocol name**: with the `AUTODETECT` feature, the OLED title shows the detected protocol (e.g. `CROSSFIRE`) as soon as autodetection latches it, before a valid fix arrives (issue #175).
+- **Crossfire/ExpressLRS (issue #171)**: a position is only accepted as a GPS fix with 5 or more satellites, so a tracker booted while the aircraft has no fix no longer latches a 0.0000 "fix". Tracking pauses until a real fix arrives, but parsing and display stay active.
+- **FrSky X / iNav SmartPort (issue #170)**: iNav 8 moved the GNSS state to sensor ID `0x0480` (iNav 10 uses it exclusively); the parser accepts both the new ID and the legacy `0x0410`, with the same decoding, so satellite count and home-from-telemetry keep working on iNav 8/9 defaults and iNav 10+.
+- **RVOSD (issue #176)**: the RVOSD parser only accepts frames whose first field starts with `1`, so NMEA-like sentences (e.g. `$GPGGA`) can no longer latch RVOSD during protocol autodetection.
+
 [<< Go back](README.md)

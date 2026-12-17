@@ -6,7 +6,7 @@ With this firmware you can move your antenna continuously in a range of 360°, w
 
 **MULTIPROTOCOL AND AUTOMATIC PROTOCOL DETECTION**
 
-This firmware provides an **all in one antenna tracker controller system**; it is able to work with several telemetry protocols. You can configure your antenna tracker to automatically detect the telemetry protocol that your aircraft is streaming (on the premise that you've already selected the correct baud rate). Now you have a single antenna tracker system for all your aircrafts!
+This firmware provides an **all in one antenna tracker controller system**; it is able to work with several telemetry protocols. You can configure your antenna tracker to automatically detect the telemetry protocol that your aircraft is streaming (on the premise that you've already selected the correct baud rate). Now you have a single antenna tracker system for all your aircrafts! With `AUTODETECT`, the detected protocol name is shown on the OLED as soon as the protocol latches, even before a valid fix (issue #175).
 
 These are the protocols that are supported and automatically detected:
 
@@ -54,7 +54,7 @@ The tilt movement has been improved by adding easing effects at the beginning an
 
 **TILT COMPENSATION**
 
-When the tracker base is not level (sloped ground, vehicle mount), an optional compensation feature keeps the antenna pointing accurate: the heading estimate is corrected from the accelerometer-based tilt estimate, and the tilt servo elevation command is corrected too, so the arm keeps the commanded elevation on a tilted base. Enable it with the `TILT_COMPENSATION` feature; see [Tilt compensation](configuration-tilt-compensation.md) for details.
+When the tracker base is not level (sloped ground, vehicle mount), an optional compensation feature keeps the antenna pointing accurate: the heading estimate is corrected from the accelerometer-based tilt estimate, and the tilt servo elevation command is corrected too, so the arm keeps the commanded elevation on a tilted base. Enable it with the `TILT_COMPENSATION` feature; see [Tilt compensation](configuration-tilt-compensation.md) for details. The same series also introduced negative commanded elevations (`tilt_min_angle`, default -20): the tilt pulse law extrapolates below the horizon, so the arm can point below 0° ([tilt servo](configuration-tilt-servo.md)). Demo: https://youtube.com/shorts/klt1GSW7GjI.
 
 **AUTOMATIC HOME POSITION**
 

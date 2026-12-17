@@ -22,6 +22,11 @@ To deactivate it:
 feature -display
 ```
 
+Since firmware 12.0.0 the `DISPLAY` feature is **auto-enabled at boot when an
+OLED is detected** (SSD1306 / SH-1106), so the display works on the very first
+boot after flashing; the manual commands above still override it. Select the
+panel controller with `oled_type` (see [Supported hardware](display-supported-hardware.md)).
+
 ### Operation
 
 The display presents information on different pages, which can remain fixed or cycle through them:
@@ -32,5 +37,17 @@ The display presents information on different pages, which can remain fixed or c
 - Telemetry Page (input)
 - Local GPS Status
 - Battery Monitoring
+
+Since firmware 12.0.0 (issue #174) the display also shows calibration/tracking
+status:
+
+- A **calibration warning page** is shown for ~8 s after the boot logo when the
+  pan or magnetometer calibration flags are missing (`PAN NOT CALIBRATED` /
+  `MAG NOT CALIBRATED`), once per power-on, and the same condition triggers a
+  **startup beep** (works without a display).
+- The telemetry page carries a **status glyph** at the end of the HOME SET line
+  (see [Telemetry screen](display-telemetry.md)).
+- With `AUTODETECT`, the **detected protocol name** appears in the title as
+  soon as the protocol latches, before a valid fix (issue #175).
   
 [<< Go back](README.md)

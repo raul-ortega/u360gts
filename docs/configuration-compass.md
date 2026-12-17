@@ -112,6 +112,8 @@ The controller will send the calibration pulse to the servo, and it will start s
 
 If you are using configurator version 4.0 or higher, than the "Calibration done" toggle button should be shown as on. If you are using an older version of the configurator, then check the box "calibrated".
 
+**Note (firmware 12.0.0 and newer, issue #173):** a successful calibration now sets the persistent `mag_calibrated` flag by itself (previously it stayed at 0 unless the pan-calibration side effect or an explicit config write set it), so the OLED calibration warning and status glyph (see [Display](display-description-and-operation.md)) clear right after a good calibration. The heading estimate also keeps the magnetic dip in Z since 12.0.0, improving accuracy on tilted mounts (it feeds the [tilt compensation](configuration-tilt-compensation.md) path).
+
 **Note:** When calibration pulse is lower than central stop pulse, the tracker spins **counter clock wise** for the calibration process. And when calibration pulse is greater than stop pulse, the tracker spins clock wise. **If the tracker does not spin as described during compass calibration process**, then your **pan servop is reversed**. You may solve it executing these commands from CLI:
 
 ```
