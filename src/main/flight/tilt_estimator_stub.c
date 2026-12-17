@@ -37,6 +37,13 @@ void tiltReferenceReset(void)
 {
 }
 
+// Stub target: the tilt feature is inert, so the OLED status indicator
+// (issue #174) never reports a pending reference.
+bool tiltReferencePending(void)
+{
+    return false;
+}
+
 float tiltServoElevationCommand(float targetElevationRad)
 {
     return targetElevationRad;

@@ -107,6 +107,14 @@ void tiltReferenceReset(void)
     filterValid = false;
 }
 
+// Issue #174 (OLED status indicator): pending until the first coherent
+// sample is captured, and again after tiltReferenceReset() (called after a
+// successful CALIBRATE_MAG) until re-capture.
+bool tiltReferencePending(void)
+{
+    return !referenceValid;
+}
+
 // Live bench debug log (issue #169): one compact state line per estimator
 // tick, printed only while FEATURE_DEBUG is enabled. Fields:
 //   TC <x> <y> <z> <hold>

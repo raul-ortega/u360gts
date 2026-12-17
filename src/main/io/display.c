@@ -33,6 +33,9 @@
 #include "drivers/sensor.h"
 #include "drivers/accgyro.h"
 #include "drivers/compass.h"
+#include "drivers/gpio.h"
+#include "drivers/timer.h"
+#include "drivers/pwm_rx.h"
 
 #include "common/printf.h"
 #include "common/maths.h"
@@ -46,14 +49,23 @@
 #include "sensors/compass.h"
 #include "sensors/acceleration.h"
 #include "sensors/gyro.h"
+#include "sensors/boardalignment.h"
+#include "sensors/barometer.h"
 
 #include "rx/rx.h"
 
 #include "io/rc_controls.h"
+#include "io/escservo.h"
+#include "io/serial.h"
+#include "io/gimbal.h"
 
 #include "flight/pid.h"
 #include "flight/imu.h"
 #include "flight/failsafe.h"
+#include "flight/mixer.h"
+#include "flight/tilt_estimator.h"
+
+#include "telemetry/telemetry.h"
 
 #ifdef GPS
 #include "io/gps.h"
@@ -63,6 +75,8 @@
 #include "config/runtime_config.h"
 
 #include "config/config.h"
+#include "config/config_profile.h"
+#include "config/config_master.h"
 
 #include "display.h"
 
@@ -85,6 +99,7 @@ extern bool homeSet_BY_GPS;
 extern bool homeSet_BY_LAST;
 extern bool homeSet;
 extern bool homeReset;
+extern bool trackingStarted;   // tracker/main.c: tracking has started (issue #174)
 
 extern uint16_t pwmPan;
 extern uint16_t pwmTilt;
@@ -116,6 +131,7 @@ controlRateConfig_t *getControlRateConfig(uint8_t profileIndex);
 #define DISPLAY_UPDATE_FREQUENCY (MICROSECONDS_IN_A_SECOND / 5)   // 5Htz
 #define PAGE_CYCLE_FREQUENCY (MICROSECONDS_IN_A_SECOND * 5)
 #define PAGE_TOGGLE_FREQUENCY (MICROSECONDS_IN_A_SECOND / 2)
+#define CALIBRATION_WARNING_DURATION (MICROSECONDS_IN_A_SECOND * 8)   // issue #174: 8 s warning screen
 
 static uint32_t nextDisplayUpdateAt = 0;
 static bool displayPresent = false;
@@ -188,6 +204,7 @@ static const char* const pageTitles[PAGE_COUNT] = {
 	,"BOOT MODE"
 	,"CALIB ERROR"
 	,"CALIB SUCCESS"
+	,"CALIBRATION WARNING"
 };
 
 //#define PAGE_COUNT (PAGE_RX + 1)
@@ -226,6 +243,18 @@ typedef struct pageState_s {
 } pageState_t;
 
 static pageState_t pageState;
+
+// Issue #174: dedicated boot-time calibration warning screen. Shown once per
+// power-on for a fixed duration right after the welcome logo; the static flag
+// is never cleared until reboot, so the screen does not come back.
+static bool calibrationWarningShown = false;
+static uint32_t calibrationWarningEndsAt = 0;
+
+static bool calibrationWarningsRequired(void)
+{
+    return !masterConfig.pan0_calibrated ||
+           (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated);
+}
 
 static const char* const telemetry_protocols_Titles[]={
 	"SERVOTEST     ",
@@ -608,6 +637,25 @@ void showWelcomePage(void)
     i2c_OLED_send_string(lineBuffer);
 }
 
+// Issue #174 (AlexC176): dedicated warning screen shown for 8 s right after
+// the welcome logo when a persistent calibration flag is missing (set once at
+// calibration, rarely cleared). The title is drawn by showTitle() on page
+// change; only the warning lines are drawn here. Tilt is transient (the
+// gravity reference is captured seconds after boot) and stays on the status
+// glyph only.
+static void showCalibrationWarningPage(void)
+{
+    uint8_t rowIndex = 2;
+    if (!masterConfig.pan0_calibrated) {
+        i2c_OLED_set_line(rowIndex++);
+        i2c_OLED_send_string("PAN NOT CALIBRATED");
+    }
+    if (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated) {
+        i2c_OLED_set_line(rowIndex++);
+        i2c_OLED_send_string("MAG NOT CALIBRATED");
+    }
+}
+
 void showCalibratingMagPage(void)
 {
     uint8_t rowIndex = PAGE_TITLE_LINE_COUNT;
@@ -848,6 +896,26 @@ void showCliModePage(void)
     //i2c_OLED_send_string(lineBuffer);
 }
 
+// Issue #174: status glyph pinned to the right end of the HOME SET line on
+// the telemetry page. Priority: missing calibration first (M mag, P pan,
+// T tilt), then tracking (A), then ready (R). Boards without the sensor
+// never show its glyph; targets whose tilt estimator is a no-op stub
+// (TILT_ESTIMATOR_STUB, see Makefile/CC3D) compile the T branch out.
+static char statusIndicatorGlyph(void)
+{
+    if (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated)
+        return 'M';
+    if (!masterConfig.pan0_calibrated)
+        return 'P';
+#ifndef TILT_ESTIMATOR_STUB
+    if (feature(FEATURE_TILT_COMPENSATION) && sensors(SENSOR_ACC) && tiltReferencePending())
+        return 'T';
+#endif
+    if (trackingStarted)
+        return 'A';
+    return 'R';
+}
+
 void showTelemetryPage(void){
     uint8_t rowIndex = PAGE_TITLE_LINE_COUNT;
 	//i2c_OLED_set_line(rowIndex++);
@@ -920,10 +988,15 @@ void showTelemetryPage(void){
     	else if(homeSet_BY_LAST && homeSet)
     	            tfp_sprintf(lineBuffer, "HOME SET <LAST>");
     	else if(homeSet)
-    		tfp_sprintf(lineBuffer, "HOME SET <AIRCRAFT>");
+    		// issue #174: shortened from <AIRCRAFT> so the status glyph
+    		// fits in every variant (13 of 21 columns)
+    		tfp_sprintf(lineBuffer, "HOME SET <AC>");
     	else if(!homeSet || homeReset)
     		tfp_sprintf(lineBuffer, "HOME NOT SET");
 		padLineBuffer();
+		// issue #174: status glyph in the last column (padLineBuffer()
+		// guarantees the line is SCREEN_CHARACTER_COLUMN_COUNT wide)
+		lineBuffer[SCREEN_CHARACTER_COLUMN_COUNT - 1] = statusIndicatorGlyph();
 		i2c_OLED_set_line(rowIndex++);
 		i2c_OLED_send_string(lineBuffer);
     }
@@ -1211,6 +1284,33 @@ void updateDisplay(void)
     }
     nextDisplayUpdateAt = now + DISPLAY_UPDATE_FREQUENCY;
 
+    // Issue #174: when the welcome logo period expires with a persistent
+    // calibration flag still unset, take over the upcoming page change and
+    // show the dedicated warning screen for 8 s before the normal page cycle
+    // starts. Shown once per power-on; after the timeout the cycle logic
+    // below resumes normally (nextPageAt was moved to the end of the screen).
+    if (!calibrationWarningShown && pageState.pageId == PAGE_WELCOME &&
+            (int32_t)(now - pageState.nextPageAt) >= 0L) {
+        calibrationWarningShown = true;
+        if (calibrationWarningsRequired()) {
+            pageState.pageId = PAGE_CALIBRATION_WARNING;
+            calibrationWarningEndsAt = now + CALIBRATION_WARNING_DURATION;
+            pageState.nextPageAt = calibrationWarningEndsAt;
+            resetDisplay();
+            handlePageChange();
+        }
+    } else if (pageState.pageId == PAGE_CALIBRATION_WARNING &&
+            (int32_t)(now - calibrationWarningEndsAt) >= 0L &&
+            !(pageState.pageFlags & PAGE_STATE_FLAG_CYCLE_ENABLED)) {
+        // Safety net: timeout elapsed but page cycling was never enabled
+        // (cannot happen at boot, init() enables it); go back to the logo
+        // instead of sticking on the warning screen.
+        pageState.pageId = PAGE_WELCOME;
+        pageState.nextPageAt = now;
+        resetDisplay();
+        handlePageChange();
+    }
+
     /*//////
 	pageState.pageId=PAGE_TELEMETRY;
 	showTitle();
@@ -1274,6 +1374,9 @@ void updateDisplay(void)
     switch(pageState.pageId) {
         case PAGE_WELCOME:
             showWelcomePage();
+            break;
+        case PAGE_CALIBRATION_WARNING:
+            showCalibrationWarningPage();
             break;
         case PAGE_BATTERY:
             if(feature(FEATURE_VBAT) || feature(FEATURE_RSSI_ADC) || (rxConfig->rssi_channel > 0)) {
@@ -1363,8 +1466,11 @@ void displayInit(rxConfig_t *rxConfigToUse,uint16_t telemetry_protocol, uint8_t 
     memset(&pageState, 0, sizeof(pageState));
     
 	displaySetPage(PAGE_WELCOME);
-    updateDisplay();
+    // The welcome deadline must be set BEFORE the first updateDisplay(): with
+    // the memset state nextPageAt is 0 (already "expired") and the issue #174
+    // warning takeover would fire on the first frame, skipping the logo page.
     displaySetNextPageChangeAt(micros() + (1000 * 1000 * 5));
+    updateDisplay();
 }
 
 void displayShowFixedPage(pageId_e pageId)

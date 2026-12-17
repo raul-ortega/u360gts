@@ -71,6 +71,11 @@
 #define BEEPER
 #define DISPLAY
 
+// Tilt compensation runs as a no-op stub on this target (flash headroom,
+// see Makefile), so the OLED status glyph (issue #174) must not report a
+// tilt state that can never clear here.
+#define TILT_ESTIMATOR_STUB
+
 #define USE_VCP
 #define USE_USART1
 #define USE_USART3

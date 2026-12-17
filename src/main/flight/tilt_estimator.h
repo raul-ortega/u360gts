@@ -45,6 +45,11 @@ void tiltCompensationUpdate(bool enabled, uint8_t tiltLimitDeg);
 // (magZero + soft-iron) is not compensated twice.
 void tiltReferenceReset(void);
 
+// True while the gravity reference is missing (issue #174 OLED status
+// indicator): before the first coherent sample and after tiltReferenceReset()
+// until re-capture. The CC3D stub always returns false (feature inert).
+bool tiltReferencePending(void);
+
 // Tilt servo elevation command (issue #169): the tilt servo is open loop and
 // its command is interpreted in the base frame, so a tilted base shifts the
 // antenna elevation relative to the horizon. Returns the elevation command

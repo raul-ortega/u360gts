@@ -34,6 +34,7 @@ typedef enum {
 	PAGE_BOOT_MODE,
 	PAGE_CALIBRATING_MAG_FAILED,   // added new page for advanced calibration failure
 	PAGE_CALIBRATING_MAG_SUCCESS,  // added new page for success
+	PAGE_CALIBRATION_WARNING,      // issue #174: boot-time calibration warnings, shown once for 8 s
 	PAGE_COUNT					   // number of elements
 } pageId_e;
 

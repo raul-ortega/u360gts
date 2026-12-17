@@ -376,6 +376,14 @@ void tracker_setup(void)
 
   blinkLeds(3);
 
+  // Issue #174 (AlexC176): triple beep at boot when a persistent calibration
+  // flag is missing, as an attention grabber for the dedicated warning screen
+  // shown right after the logo (io/display.c). Boards without a magnetometer
+  // never warn about mag; the beep works even without an OLED.
+  if (!masterConfig.pan0_calibrated ||
+      (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated))
+      beeperConfirmationBeeps(3);
+
   epsVectorsInit(&targetLast,&targetCurrent,&targetEstimated,masterConfig.eps_interpolation,masterConfig.eps_interpolation_points);
 
   targetPosition.home_alt = -32768;
