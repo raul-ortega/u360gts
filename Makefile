@@ -686,7 +686,7 @@ CFLAGS		 = $(ARCH_FLAGS) \
 		   -ffunction-sections \
 		   -fdata-sections \
 		   $(DEVICE_FLAGS) \
-		   -DUSE_STDPERIPH_DRIVER \
+		   -DUSE_STDPERIPH_DRIVER -DMAVLINK_NO_SIGN_PACKET -DMAVLINK_NO_SIGNATURE_CHECK \
 		   $(TARGET_FLAGS) \
 		   -D'__FORKNAME__="$(FORKNAME)"' \
 		   -D'__TARGET__="$(TARGET)"' \
