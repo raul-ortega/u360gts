@@ -69,6 +69,10 @@ void processCrossfireTelemetryFrame()
     return;
   }
 
+  // issue #175: CRC-verified CRSF frame. Signal frame-ok so the autodetector
+  // can show CROSSFIRE before a 5+ sats fix arrives (the fix gate is unchanged).
+  telemetry_frame_ok = 1;
+
 	if (telemetry_sats == 0) { 
 	telemetry_fixtype = 0; 
 	}

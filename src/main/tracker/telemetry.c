@@ -37,6 +37,11 @@ int16_t telemetry_age = 0;
 
 uint8_t telemetry_failed_cs = 0;
 
+// issue #175: set by a telemetry parser when it decodes a frame with a valid
+// checksum/CRC, independently of whether a position fix is available. The
+// protocol autodetector uses it to show the protocol name before a fix.
+uint8_t telemetry_frame_ok = 0;
+
 float telemetry_course = 0.0f;
 float telemetry_speed = 0.0f;
 float telemetry_declination = 0.0f;

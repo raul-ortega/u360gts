@@ -25,6 +25,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "TinyGPS.h"
 #include "Arduino.h"
 
+// issue #175: set when a sentence passes its checksum, even without a
+// position fix, so the protocol autodetector can show the protocol name
+// before the first fix. Defined in telemetry.c.
+extern uint8_t telemetry_frame_ok;
+
 #define COMBINE(sentence_type, term_number) (((unsigned)(sentence_type) << 5) | term_number)
 
 
@@ -173,6 +178,9 @@ bool term_complete()
     uint8_t checksum = 16 * from_hex(_term[0]) + from_hex(_term[1]);
     if (checksum == _parity)
     {
+      // issue #175: sentence passed its checksum. Signal frame-ok even
+      // without a position fix (the fix gate downstream is unchanged).
+      telemetry_frame_ok = 1;
       if (_gps_data_good)
       {
 #ifndef _GPS_NO_STATS

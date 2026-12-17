@@ -81,6 +81,7 @@
 #include "display.h"
 
 #include "tracker/defines.h"
+#include "tracker/protocol_detection.h"
 
 extern int32_t telemetry_lat;
 extern int32_t telemetry_lon;
@@ -515,8 +516,23 @@ void showTitle()
     		}
     	}
     	if(master_telemetry_protocol == 0 && feature(FEATURE_AUTODETECT)){
-			tfp_sprintf(lineBuffer, "Auto detecting");
-		i2c_OLED_send_string(lineBuffer); }
+    		// issue #175: if the autodetector already decoded valid frames from a
+    		// protocol, show its name instead of the generic title. Latching still
+    		// requires two fixes, so this is only a preview.
+    		uint16_t tentative = getTentativeProtocol();
+    		bool tentativeShown = false;
+    		for(i=0;i < OP_CROSSFIRE + 3;i++) {
+    			if(tentative & (1<<i)) {
+    				i2c_OLED_send_string(telemetry_protocols_Titles[i]);
+    				tentativeShown = true;
+    				break;
+    			}
+    		}
+    		if(!tentativeShown) {
+    			tfp_sprintf(lineBuffer, "Auto detecting");
+    			i2c_OLED_send_string(lineBuffer);
+    		}
+    	}
 		}
 		else {
 			tfp_sprintf(lineBuffer, "Pan Servo Test");

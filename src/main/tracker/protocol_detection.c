@@ -29,12 +29,17 @@
 #include "config/runtime_config.h"
 
 static uint16_t protocolDetected = 0;
+// issue #175: protocol the autodetector has seen decode valid frames from
+// (checksum/CRC ok) but has not confirmed with two fixes yet. Shown in the
+// title so the user knows which protocol is being received before a fix.
+static uint16_t protocolTentative = 0;
 uint8_t current_protocol = 0;
 uint32_t protocolDetectionTimer = 0;
 bool detectionIsEnabled = false;
 uint8_t protocol_fixes = 0;
 
 extern bool gotFix;
+extern uint8_t telemetry_frame_ok;
 
 static const uint16_t protocols[] = {
     TP_MAVLINK,
@@ -50,6 +55,8 @@ static const uint16_t protocols[] = {
 
 void enableProtocolDetection(uint16_t default_protocol) {
 	protocolDetected = 0;
+	protocolTentative = 0;
+	telemetry_frame_ok = 0;
 	detectionIsEnabled = true;
 	protocol_fixes = 0;
 	current_protocol=0;
@@ -68,6 +75,7 @@ void enableProtocolDetection(uint16_t default_protocol) {
 void disableProtocolDetection(void){
 	detectionIsEnabled = false;
 	protocolDetected = 0;
+	protocolTentative = 0;
 }
 
 bool isProtocolDetectionEnabled(void){
@@ -76,6 +84,11 @@ bool isProtocolDetectionEnabled(void){
 
 uint16_t getProtocol(void){
 	return protocolDetected;
+}
+
+// issue #175: protocol tentatively identified by decoded frames (no fix yet).
+uint16_t getTentativeProtocol(void){
+	return protocolTentative;
 }
 
 void protocolDetectionParser(uint8_t c)
@@ -122,6 +135,14 @@ void protocolDetectionParser(uint8_t c)
         case TP_CROSSFIRE:
             crossfire_encodeTargetData(c);
             break;
+    }
+
+    // issue #175: the current candidate decoded a frame with a valid
+    // checksum/CRC. Record it as the tentative protocol so the title can
+    // show its name even without a position fix (which still gates the latch).
+    if (telemetry_frame_ok) {
+        telemetry_frame_ok = 0;
+        protocolTentative = protocols[current_protocol];
     }
 
     if(gotFix){

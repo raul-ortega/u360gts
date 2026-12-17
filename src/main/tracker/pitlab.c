@@ -92,6 +92,12 @@ void preProcessHexString(void){
 }
 
 void processPitlabFrame(void){
+	// issue #175: only known packet types (A/C/D/K) count as a decoded
+	// PitLab frame: any bytes after '$' can form a "packet" (NMEA sentences
+	// also start with '$'), so unknown letters must not signal frame-ok.
+	if (lsRxData[0] != 0 && lsRxData[0] != 2 && lsRxData[0] != 3 && lsRxData[0] != 10)
+		return;
+	telemetry_frame_ok = 1;
 	switch(lsRxData[0])
 	{
 	case 0: // A

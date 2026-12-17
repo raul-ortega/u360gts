@@ -71,8 +71,12 @@ void mavlink_handleMessage(mavlink_message_t* msg) {
 void mavlink_encodeTargetData(uint8_t c) {
   mavlink_status_t status;
   mavlink_message_t msg;
-  if (mavlink_parse_char(0, c, &msg, &status))
+  if (mavlink_parse_char(0, c, &msg, &status)) {
+    // issue #175: message with valid CRC. Signal frame-ok so the autodetector
+    // can show MAVLINK before a GPS fix arrives (the fix gate is unchanged).
+    telemetry_frame_ok = 1;
     mavlink_handleMessage(&msg);
+  }
   else
 	telemetry_failed_cs += status.packet_rx_drop_count;
 }

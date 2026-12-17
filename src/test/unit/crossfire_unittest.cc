@@ -42,6 +42,7 @@ extern "C" {
     float telemetry_speed = 0;
     uint8_t telemetry_failed_cs = 0;
     uint8_t telemetry_fixtype = 0;
+    uint8_t telemetry_frame_ok = 0;
 }
 
 static void resetCrossfireState(void)
@@ -57,6 +58,7 @@ static void resetCrossfireState(void)
     telemetry_course = 0;
     telemetry_speed = 0;
     telemetry_failed_cs = 0;
+    telemetry_frame_ok = 0;
     telemetry_fixtype = 0;
 }
 
@@ -195,4 +197,23 @@ TEST(CrossfireTest, CorruptCrcIsRejected)
     EXPECT_FALSE(gotFix);
     EXPECT_EQ(telemetry_failed_cs, 1);
     EXPECT_EQ(telemetry_lat, 0);
+}
+
+// issue #175: a CRC-valid frame signals frame-ok (the protocol name can be
+// shown before a fix), even with zero satellites; a CRC-corrupt frame must
+// not signal.
+TEST(CrossfireTest, ValidCrcSignalsFrameOk)
+{
+    resetCrossfireState();
+
+    uint8_t frame[19];
+    int len = buildGpsFrame(frame, 0, 0, 0, 0, 1000, 0, false);
+    feedFrame(frame, len);
+    EXPECT_EQ(telemetry_frame_ok, 1);
+    EXPECT_FALSE(gotFix);
+
+    resetCrossfireState();
+    len = buildGpsFrame(frame, 474000000, 8530000, 0, 0, 1500, 7, true);
+    feedFrame(frame, len);
+    EXPECT_EQ(telemetry_frame_ok, 0);
 }

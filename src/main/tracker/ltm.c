@@ -136,6 +136,8 @@ void ltm_encodeTargetData(uint8_t c) {
 		  }
 	      if(LTM_Index == LTM_frame_length-4) {   // received checksum byte
 	        if(LTM_chk == 0) {
+	        	// issue #175: XOR checksum ok - valid LTM frame (G or A type).
+	        	telemetry_frame_ok = 1;
 	        	LTM_read_index = 0;
 	        	parseLTM_GFRAME();
 	            dataState = IDLE;

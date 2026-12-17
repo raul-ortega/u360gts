@@ -32,6 +32,7 @@
 void disableProtocolDetection(void);
 void protocolDetectionParser(uint8_t c);
 uint16_t getProtocol(void);
+uint16_t getTentativeProtocol(void);
 bool isProtocolDetectionEnabled(void);
 void enableProtocolDetection(uint16_t default_protocol);
 
