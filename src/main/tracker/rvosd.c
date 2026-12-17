@@ -174,14 +174,15 @@ void rvosd_encodeTargetData(uint8_t c) {
 
   switch (rvosd_data_index) {
   case 0:
-    //frame valid?
-    if ((c - '0') == 0){
-      //frame invalid, skip...
+    //frame valid? RVOSD frames start with $1 (valid) or $0 (invalid).
+    //Anything else is not RVOSD and must be rejected: NMEA sentences
+    //(e.g. $GPGGA) use the same $...*XX XOR checksum, so without this
+    //check the auto-detector latches onto RVOSD when fed GPS/MAVLink
+    //telemetry instead of the real protocol.
+    if ((c - '0') != 1){
+      //not a valid RVOSD frame, skip...
       frame_started = false;
       return;
-    }
-    else if ((c - '0') == 1){
-      //frame valid, do nothing
     }
     break;
   case 1:
