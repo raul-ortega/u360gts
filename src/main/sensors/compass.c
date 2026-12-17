@@ -51,6 +51,7 @@
 
 #include "config/runtime_config.h"
 #include "config/config.h"
+#include "config/config_master.h"
 
 #include "tracker/config.h"
 #include "tracker/servos.h"
@@ -651,6 +652,12 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				  DISABLE_PROTOCOL(TP_CALIBRATING_MAG);
 				  // reset hardware
 				  pwmWriteServo(pwmPanPin, pwmPan0);	
+				  // Issue #173: this is the firmware mag calibration success
+				  // path; mark the config as calibrated here. Previously the
+				  // flag was only set by the pan-calibration side effect or by
+				  // an explicit CLI/configurator write, so a successful
+				  // calibration left mag_calibrated = 0.
+				  masterConfig.mag_calibrated = 1;
 				  // write to eeprom
 				  saveConfigAndNotify();
 				  // Reset the tilt compensation gravity reference (issue #169):
