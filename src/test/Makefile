@@ -660,6 +660,34 @@ $(OBJECT_DIR)/frskyx_unittest : \
 
 	$(CXX) $(CXX_FLAGS) $^ -o $@
 
+# gps_estimation.h carries file-scope tentative definitions (targetLast,
+# targetCurrent, targetEstimated) — the same phantom-variable pattern as
+# mixer.h's inputSource_e. The test TU includes the header and provides the
+# strong definitions, so gps_estimation.c must be compiled with -fcommon
+# (host gcc defaults to -fno-common since gcc 10) for the symbols to merge.
+$(OBJECT_DIR)/tracker/gps_estimation.o : \
+	$(USER_DIR)/tracker/gps_estimation.c \
+	$(USER_DIR)/tracker/gps_estimation.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CC) $(C_FLAGS) -fcommon $(TEST_CFLAGS) -c $(USER_DIR)/tracker/gps_estimation.c -o $@
+
+$(OBJECT_DIR)/gps_estimation_unittest.o : \
+	$(TEST_DIR)/gps_estimation_unittest.cc \
+	$(USER_DIR)/tracker/gps_estimation.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXX_FLAGS) $(TEST_CFLAGS) -c $(TEST_DIR)/gps_estimation_unittest.cc -o $@
+
+$(OBJECT_DIR)/gps_estimation_unittest : \
+	$(OBJECT_DIR)/tracker/gps_estimation.o \
+	$(OBJECT_DIR)/gps_estimation_unittest.o \
+	$(OBJECT_DIR)/gtest_main.a
+
+	$(CXX) $(CXX_FLAGS) $^ -o $@
+
 test: $(TESTS:%=test-%)
 
 test-%: $(OBJECT_DIR)/%

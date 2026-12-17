@@ -221,6 +221,14 @@ positionVector_t targetPosition;
 positionVector_t trackerPosition;
 float currentDistance = 0;
 float currentSpeed = 0;
+// Issue #173: the max_speed_filter gate compares CONSECUTIVE fixes; its
+// baseline (targetLast) is only meaningful after the first fix following a
+// (re)set of home. The home paths load targetLast with time=0, so gating
+// the first fix against it computed "speed" over the whole uptime and
+// rejected legitimate fixes whenever the aircraft was far from the saved
+// home (and rejection never advanced the baseline, blocking tracking for
+// minutes). The gate is bypassed until the first fix primes the baseline.
+static bool targetLastPrimed = false;
 //uint16_t eps_frequency = 0;
 
 //TELEMETRY VARS
@@ -798,6 +806,7 @@ void setHomeByTelemetry(positionVector_t *tracker, positionVector_t *target) {
 
   epsVectorLoad(&targetLast,target->lat,target->lon,0,0,0);
   epsVectorLoad(&targetCurrent,target->lat,target->lon,0,0,millis());
+  targetLastPrimed = false;  // #173: re-prime the speed filter baseline
 }
 
 bool shouldRestoreHome(void){
@@ -839,6 +848,7 @@ void setHomeByLastSaved(positionVector_t *tracker) {
   // home came from restore_last_home.
   epsVectorLoad(&targetLast, masterConfig.home_lat, masterConfig.home_lon, 0, 0, 0);
   epsVectorLoad(&targetCurrent, masterConfig.home_lat, masterConfig.home_lon, 0, 0, millis());
+  targetLastPrimed = false;  // #173: re-prime the speed filter baseline
 
 }
 
@@ -868,6 +878,7 @@ void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int1
   if(!home_updated) {
 	  epsVectorLoad(&targetLast,lat,lon,0,0,0);
 	  epsVectorLoad(&targetCurrent,lat,lon,0,0,millis());
+	  targetLastPrimed = false;  // #173: re-prime the speed filter baseline
   }
 }
 
@@ -1006,9 +1017,11 @@ void updateTargetPosition(void){
 				targetPosition.lon = getTargetLon();
 				currentDistance = distance_between(targetLast.lat / TELEMETRY_LATLON_DIVIDER_F,targetLast.lon / TELEMETRY_LATLON_DIVIDER_F,targetPosition.lat / TELEMETRY_LATLON_DIVIDER_F,targetPosition.lon / TELEMETRY_LATLON_DIVIDER_F);
 				currentTimeMillis = millis();
-				currentSpeed = epsVectorSpeed(targetLast.time,currentTimeMillis,currentDistance);
-				if(masterConfig.max_speed_filter == 0 || currentSpeed < masterConfig.max_speed_filter){
-					epsVectorLoad(&targetCurrent,targetPosition.lat,targetPosition.lon,currentDistance,targetLast.time,currentTimeMillis);//epsVectorSpeed(targetLast.time,currentTimeMillis,currentDistance);
+				// #173: while the baseline is not primed (first fix after a
+				// (re)set of home) the speed gate is bypassed and its speed is 0
+				currentSpeed = targetLastPrimed ? epsVectorSpeed(targetLast.time,currentTimeMillis,currentDistance) : 0;
+				if(!targetLastPrimed || masterConfig.max_speed_filter == 0 || currentSpeed < masterConfig.max_speed_filter){
+					epsVectorLoad(&targetCurrent,targetPosition.lat,targetPosition.lon,currentDistance,targetLastPrimed ? targetLast.time : currentTimeMillis,currentTimeMillis);//epsVectorSpeed(targetLast.time,currentTimeMillis,currentDistance);
 					if(homeSet) {
 						if(feature(FEATURE_EPS)) {
 							targetCurrent.heading = course_to(targetLast.lat / TELEMETRY_LATLON_DIVIDER_F,targetLast.lon / TELEMETRY_LATLON_DIVIDER_F,targetCurrent.lat / TELEMETRY_LATLON_DIVIDER_F,targetCurrent.lon / TELEMETRY_LATLON_DIVIDER_F);
@@ -1030,6 +1043,7 @@ void updateTargetPosition(void){
 						}
 					}
 					epsVectorCurrentToLast(&targetCurrent,&targetLast);
+					targetLastPrimed = true;
 				}
 				gotFix = false;
 			}

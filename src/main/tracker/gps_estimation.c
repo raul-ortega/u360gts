@@ -100,7 +100,10 @@ pvQElement_t pvGet(void){
 float epsVectorSpeed(uint32_t last_time,uint32_t currentTime, float distance){
 	if(last_time == currentTime || distance == 0)
 		return 0;
-	uint16_t vartime;
+	// Issue #173: uint32, not uint16 — a delta > 65535 ms (e.g. telemetry
+	// lost for a minute, or the boot-time baseline) wrapped and produced a
+	// bogus (huge) speed that the max_speed_filter gate rejected.
+	uint32_t vartime;
 	float speed;
 	vartime = currentTime - last_time;
 	speed = distance / (vartime / 1000.0f);
