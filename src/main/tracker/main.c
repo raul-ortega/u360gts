@@ -1865,3 +1865,11 @@ void setPanInverted(bool invert)
 		printf("Set pan_inverted=0\n");
 	}
 }
+
+// called by compass.c, keep masterConfig updates in main.c
+// (issue #173): the mag calibration success path marks the config
+// as calibrated through this helper.
+void magCalibrationSucceeded(void)
+{
+	masterConfig.mag_calibrated = 1;
+}

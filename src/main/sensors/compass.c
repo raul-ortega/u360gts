@@ -51,7 +51,6 @@
 
 #include "config/runtime_config.h"
 #include "config/config.h"
-#include "config/config_master.h"
 
 #include "tracker/config.h"
 #include "tracker/servos.h"
@@ -92,6 +91,7 @@ extern uint16_t pwmPanCalibrationPulse;
 extern uint8_t  cliMode;
 
 extern void setPanInverted(bool invert); // main.c
+extern void magCalibrationSucceeded(void); // main.c
 
 //extern float    Rollt;  // in flight/imu.h
 //extern float    Pitcht;  // in flight/imu.h
@@ -657,7 +657,7 @@ void updateCompass(flightDynamicsTrims_t *magZero)
 				  // flag was only set by the pan-calibration side effect or by
 				  // an explicit CLI/configurator write, so a successful
 				  // calibration left mag_calibrated = 0.
-				  masterConfig.mag_calibrated = 1;
+				  magCalibrationSucceeded();
 				  // write to eeprom
 				  saveConfigAndNotify();
 				  // Reset the tilt compensation gravity reference (issue #169):
