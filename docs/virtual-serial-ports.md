@@ -78,7 +78,6 @@ Each serial port can be assigned one or more functions via a function bitmask:
 | TELEMETRY_MAVLINK | 9 | 512 |
 | TELEMETRY_NMEA | 10 | 1024 |
 | TELEMETRY_LTM | 11 | 2048 |
-| TELEMETRY_POSEST | 12 | 4096 |
 | TELEMETRY_FORWARD | 13 | 8192 |
 
 ### Default configuration

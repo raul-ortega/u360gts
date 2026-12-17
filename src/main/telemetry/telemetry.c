@@ -44,7 +44,6 @@
 #include "telemetry/mavlink.h"
 #include "telemetry/nmea.h"
 #include "telemetry/ltm.h"
-#include "telemetry/position_estimation_log.h"
 #include "telemetry/forward.h"
 
 static telemetryConfig_t *telemetryConfig;
@@ -64,7 +63,6 @@ void telemetryInit(void)
     initMAVLINKTelemetry(telemetryConfig);
     initNMEATelemetry(telemetryConfig);
     initLtmTelemetry(telemetryConfig);
-    initPOSESTTelemetry(telemetryConfig);
     initForwardTelemetry(telemetryConfig);
     telemetryCheckState();
 }
@@ -93,7 +91,6 @@ void telemetryCheckState(void)
     checkMAVLINKTelemetryState();
     checkNMEATelemetryState();
     checkLtmTelemetryState();
-    checkPOSESTTelemetryState();
     checkForwardTelemetryState();
 }
 
@@ -107,7 +104,6 @@ void telemetryProcess(rxConfig_t *rxConfig, uint16_t deadband3d_throttle)
     handleMAVLINKTelemetry();
     handleNMEATelemetry();
     handleLtmTelemetry();
-    handlePOSESTTelemetry();
     handleForwardTelemetry(rxConfig, deadband3d_throttle);
 }
 
