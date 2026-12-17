@@ -59,6 +59,12 @@ int32_t coordToLong(int8_t neg, uint16_t bp, uint16_t ap);
 #define ALT_LAST_ID        0x010f
 #define T2_FIRST_ID             0x0410
 #define T2_LAST_ID              0x041f
+// iNav 8.0 moved the GNSS state out of the Tmp2 ID (PR iNavFlight/inav#9868)
+// to FSSP_DATAID_GNSS 0x0480, and iNav 10 removed the legacy IDs entirely
+// (PR iNavFlight/inav#10362). Only the ID changed: the ABCD value encoding is
+// identical, so the same per-provider decoding applies.
+#define GPS_STATE_FIRST_ID      0x0480
+#define GPS_STATE_LAST_ID       0x048f
 #define GPS_LONG_LATI_FIRST_ID  0x0800
 #define GPS_LONG_LATI_LAST_ID   0x080f
 #define GPS_ALT_FIRST_ID        0x0820
@@ -209,7 +215,8 @@ void processSportPacket(uint8_t *packet)
         uint16_t value = HUB_DATA_U16(packet);
         processHubPacket(id, value);
       }
-      else if (appId >= T2_FIRST_ID && appId <= T2_LAST_ID) {
+      else if ((appId >= T2_FIRST_ID && appId <= T2_LAST_ID) ||
+               (appId >= GPS_STATE_FIRST_ID && appId <= GPS_STATE_LAST_ID)) {
 		if(telemetry_provider == TELEMETRY_PROVIDER_DIY_GPS){
 			sats = SPORT_DATA_S32(packet) / 10;
 			//fix = SPORT_DATA_S32(packet) % 10;

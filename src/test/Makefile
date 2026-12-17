@@ -637,6 +637,29 @@ $(OBJECT_DIR)/rvosd_unittest : \
 
 	$(CXX) $(CXX_FLAGS) $^ -o $@
 
+$(OBJECT_DIR)/tracker/frskyx.o : \
+	$(USER_DIR)/tracker/frskyx.c \
+	$(USER_DIR)/tracker/telemetry.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CC) $(C_FLAGS) $(TEST_CFLAGS) -c $(USER_DIR)/tracker/frskyx.c -o $@
+
+$(OBJECT_DIR)/frskyx_unittest.o : \
+	$(TEST_DIR)/frskyx_unittest.cc \
+	$(USER_DIR)/tracker/telemetry.h \
+	$(GTEST_HEADERS)
+
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXX_FLAGS) $(TEST_CFLAGS) -c $(TEST_DIR)/frskyx_unittest.cc -o $@
+
+$(OBJECT_DIR)/frskyx_unittest : \
+	$(OBJECT_DIR)/tracker/frskyx.o \
+	$(OBJECT_DIR)/frskyx_unittest.o \
+	$(OBJECT_DIR)/gtest_main.a
+
+	$(CXX) $(CXX_FLAGS) $^ -o $@
+
 test: $(TESTS:%=test-%)
 
 test-%: $(OBJECT_DIR)/%
