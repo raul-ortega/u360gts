@@ -823,6 +823,15 @@ void setHomeByLastSaved(positionVector_t *tracker) {
 
   setTelemetryHome(masterConfig.home_lat, masterConfig.home_lon, masterConfig.home_alt, false);
 
+  // Issue #173: initialize the EPS history like the other home paths do
+  // (setHomeByLocalGps / setHomeByTelemetry). Without it targetLast stayed
+  // at lat 0/lon 0 and the max_speed_filter gate in updateTargetPosition()
+  // rejected every fix (the speed was computed from the distance to 0,0),
+  // leaving distance/azimuth at zero and tracking never started when the
+  // home came from restore_last_home.
+  epsVectorLoad(&targetLast, masterConfig.home_lat, masterConfig.home_lon, 0, 0, 0);
+  epsVectorLoad(&targetCurrent, masterConfig.home_lat, masterConfig.home_lon, 0, 0, millis());
+
 }
 
 void setHomeByLocalGps(positionVector_t *tracker, int32_t lat, int32_t lon, int16_t alt, bool home_updated, bool beep, bool save) {
