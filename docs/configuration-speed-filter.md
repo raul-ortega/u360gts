@@ -55,10 +55,23 @@ the antenna abruptly; that is the trade-off of disabling it.
 
 ## Configuration
 
+The unit is m/s. If the aircraft's speed is known in km/h, convert it first
+(km/h ÷ 3.6).
+
+Worked example: a typical sport RC aircraft cruises at ~60 km/h (~17 m/s).
+If that is also its maximum ground speed, the threshold must be above it
+with margin — e.g. ~1.5x the cruise speed: 1.5 × 17 ≈ 25.
+
 ```
-set max_speed_filter = 15
+set max_speed_filter = 25
 save
 ```
+
+The value must cover the maximum speed the target can actually reach
+(tailwind, dives, gusts), not just its cruise speed. If you are not sure,
+start with a generous value (e.g. 50) and lower it gradually: a threshold
+that is too high only weakens the glitch protection, while one that is too
+low freezes the antenna or makes it jump (see "How it works" above).
 
 ## Related symptoms
 
