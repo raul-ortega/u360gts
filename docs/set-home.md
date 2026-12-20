@@ -76,6 +76,8 @@ feature -GSP
 set telemetry_home=AUTO
 ```
 
+The reason local GPS has to be disabled is that, by design, an active GPS feature takes priority over telemetry when setting the home: the aircraft may be powered on at some distance from the tracker, in which case the position reported by telemetry is the aircraft's, not the tracker's, and the two homes would differ. With local GPS available the tracker uses its own position as home; without it, place the aircraft right next to the tracker before powering on, so that the home taken from the aircraft's telemetry coincides with the tracker's actual position (see issue #173).
+
 Note: If you want to set home manually, leave telemetry_home parameter value as DEFAULT.
 
 You also have to set telemetry_min_sats parameter with the desired number of sats as the condition necessary for home position to be set:
