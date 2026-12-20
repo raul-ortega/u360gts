@@ -22,6 +22,12 @@
  * iNavFlight/inav#9868) and iNav 10 removed the legacy IDs (PR
  * iNavFlight/inav#10362). The ABCD value encoding is unchanged, so both IDs
  * must decode to the same satellite count per provider.
+ *
+ * Issue #178 regression: FSSP_DATAID_LATLONG hemisphere decoding. The
+ * encoders (iNav smartport.c, the simulators) set bit31 for longitude and
+ * bit30 for the negative hemisphere; the tracker maps the top two bits to
+ * N/S/E/W. A wire-level test through frskyx_encodeTargetData() also covers
+ * the 0x7E poll resync, the byte stuffing and the CRC.
  */
 
 #include <stdbool.h>
@@ -34,6 +40,7 @@ extern "C" {
 #include "tracker/telemetry.h"
 
     void processSportPacket(uint8_t *packet);
+    void frskyx_encodeTargetData(uint8_t data);
 
     extern uint8_t sats;  // frskyx.c
 
@@ -161,4 +168,102 @@ TEST(FrskyxGpsStateId, CorruptedChecksumIsRejected)
     processSportPacket(packet);
     EXPECT_EQ(0, sats);
     EXPECT_EQ(1, telemetry_failed_cs);
+}
+
+/* ---- issue #178: LATLONG hemisphere decoding over the real wire ---- */
+
+#define LATLONG_ID 0x0800
+#define GPS_ALT_ID 0x0820
+
+/* iNav smartport.c FSSP_DATAID_LATLONG encoding: coord in 1e-7 degrees,
+ * value = (abs + abs/2) / 25 (total minutes * 1e4), bit31 = longitude,
+ * bit30 = negative hemisphere. */
+static uint32_t encLatLng(int32_t coord1e7, bool isLon)
+{
+    uint32_t t = (uint32_t)(coord1e7 < 0 ? -(int64_t)coord1e7 : coord1e7);
+    t = (t + t / 2) / 25;
+    if (isLon) t |= 0x80000000u;
+    if (coord1e7 < 0) t |= 0x40000000u;
+    return t;
+}
+
+/* Wire one slave response like a real SPORT sensor: 0x7E poll header, the
+ * ignored poll-id slot, then the stuffed [type appId value crc] body. */
+static void feedSportResponse(uint8_t type, uint16_t appId, uint32_t value)
+{
+    uint8_t logical[8] = {
+        type,
+        (uint8_t)(appId & 0xFF),
+        (uint8_t)(appId >> 8),
+        (uint8_t)(value & 0xFF),
+        (uint8_t)((value >> 8) & 0xFF),
+        (uint8_t)((value >> 16) & 0xFF),
+        (uint8_t)((value >> 24) & 0xFF),
+        0
+    };
+    int crc = 0;  // wider than 8 bits: the overflow fold needs the headroom
+    for (int i = 0; i < 7; i++) {
+        crc += logical[i];
+        crc += crc >> 8;
+        crc &= 0x00FF;
+        crc += crc >> 8;
+        crc &= 0x00FF;
+    }
+    logical[7] = (uint8_t)(0xFF - crc);
+
+    frskyx_encodeTargetData(0x7E);  // poll header (resync)
+    frskyx_encodeTargetData(0x10);  // poll-id slot (ignored by the parser)
+    for (int i = 0; i < 8; i++) {
+        if (logical[i] == 0x7D || logical[i] == 0x7E) {
+            frskyx_encodeTargetData(0x7D);
+            frskyx_encodeTargetData((uint8_t)(logical[i] ^ 0x20));
+        } else {
+            frskyx_encodeTargetData(logical[i]);
+        }
+    }
+}
+
+TEST(FrskyxLatLng, PositiveLongitudeDecodesEastNotWest)
+{
+    // Estonia 58.387066 N, 24.5026059 E — the issue #178 coordinates.
+    // The simulator bug set bit30 for ANY non-zero longitude, turning this
+    // into a negative (west) longitude on the tracker.
+    resetParserState();
+    feedSportResponse(DATA_FRAME_ID, LATLONG_ID, encLatLng(583870660, false));
+    feedSportResponse(DATA_FRAME_ID, LATLONG_ID, encLatLng(245026059, true));
+    EXPECT_TRUE(gotFix);
+    EXPECT_EQ(58387065, telemetry_lat);
+    EXPECT_EQ(24502605, telemetry_lon);
+}
+
+TEST(FrskyxLatLng, SouthernWesternHemisphereDecodesNegative)
+{
+    // Buenos Aires 34.603722 S, 58.381592 W
+    resetParserState();
+    feedSportResponse(DATA_FRAME_ID, LATLONG_ID, encLatLng(-346037220, false));
+    feedSportResponse(DATA_FRAME_ID, LATLONG_ID, encLatLng(-583815920, true));
+    EXPECT_TRUE(gotFix);
+    EXPECT_EQ(-34603721, telemetry_lat);
+    EXPECT_EQ(-58381591, telemetry_lon);
+}
+
+TEST(FrskyxLatLng, MixedHemispheresDecodeIndependently)
+{
+    // Sydney 33.868823 S, 151.209295 E: negative latitude, positive longitude
+    resetParserState();
+    feedSportResponse(DATA_FRAME_ID, LATLONG_ID, encLatLng(-338688230, false));
+    feedSportResponse(DATA_FRAME_ID, LATLONG_ID, encLatLng(1512092950, true));
+    EXPECT_TRUE(gotFix);
+    EXPECT_LT(telemetry_lat, 0);
+    EXPECT_GT(telemetry_lon, 0);
+}
+
+TEST(FrskyxLatLng, StuffedBytesSurviveTheWire)
+{
+    // 0x00007E7E puts two 0x7E bytes on the wire (escaped as 7D 5E); the
+    // ALT decode must still see 0x7E7E / 100 = 323 m
+    resetParserState();
+    feedSportResponse(DATA_FRAME_ID, GPS_ALT_ID, 0x00007E7Eu);
+    EXPECT_TRUE(gotAlt);
+    EXPECT_EQ(323, telemetry_alt);
 }
