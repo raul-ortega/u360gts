@@ -64,6 +64,10 @@
 
 - [MENU and HOME buttons](buttons.md)
 
+## Troubleshooting
+
+- [Troubleshooting guide](troubleshooting.md)
+
 ## Video tutorials
 
 - [Video tutorials](https://github.com/raul-ortega/u360gts/blob/master/docs/video-tutorials.md)
