@@ -24,6 +24,7 @@
 - [PID Control](configuration-pid-controller.md)
 - [NOPID control system](configuration-nopid-system.md)
 - [EPS (Estimated Position System)](eps-system.md) (DEPRECATED)
+- [Speed filter (`max_speed_filter`)](configuration-speed-filter.md) (works without EPS)
 - [GPS](configuration-gps.md)
 - [RSSI monitoring](rssi-monitoring.md)
 

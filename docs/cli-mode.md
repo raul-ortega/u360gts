@@ -212,7 +212,7 @@ Use `set` to list all parameters or `set <name>=<value>` to change one. Partial 
 | `eps_frequency` | 100 - 1000 | 300 | EPS update frequency |
 | `eps_interpolation` | OFF / ON | OFF | Enable position interpolation |
 | `eps_interpolation_points` | 2 - 10 | 2 | Interpolation sample count |
-| `max_speed_filter` | 0 - 255 | 0 | Speed filter threshold (m/s) |
+| `max_speed_filter` | 0 - 255 | 0 | Speed filter threshold (m/s) — see [Speed filter](configuration-speed-filter.md) |
 
 ### Other
 

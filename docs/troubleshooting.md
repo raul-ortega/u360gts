@@ -87,7 +87,7 @@ can actually reach, with margin (e.g. ~1.5x its cruise speed). The apparent
 speed between two fixes is always bounded by the real speed, so a properly
 sized threshold never rejects legitimate movement — only GPS glitches
 (position jumps implying impossible speeds), which is what the filter exists
-for. Details: [EPS / speed filter](eps-system.md).
+for. Details: [Speed filter](configuration-speed-filter.md).
 
 Isolated rejections at high telemetry rates are normal and harmless: with,
 e.g., 10 Hz telemetry the GPS position noise alone can produce a one-off

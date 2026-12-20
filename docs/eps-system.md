@@ -61,7 +61,7 @@ Interpolation only runs when enough points have been collected to fill the buffe
 | `eps_frequency` | 250 | 100 - 1000 | Estimation update interval (ms) |
 | `eps_interpolation` | OFF | OFF / ON | Enable Lagrange interpolation |
 | `eps_interpolation_points` | 3 | 2 - 10 | Number of points for interpolation |
-| `max_speed_filter` | 0 | 0 - 255 | Speed threshold filter in m/s (0 = disabled) |
+| `max_speed_filter` | 0 | 0 - 255 | Speed threshold filter in m/s (0 = disabled) — independent of EPS, see [Speed filter](configuration-speed-filter.md) |
 
 ### Gain Tuning
 
@@ -73,13 +73,7 @@ The gains act as confidence multipliers on the estimation:
 
 ### `max_speed_filter`
 
-Speed filter threshold in metres per second (m/s), range 0-255, default 0 (disabled).
-
-**Purpose**: prevent spurious GPS readings (position jumps that imply impossible speeds) from making the antenna swing wildly. When a fix is rejected the tracker keeps the last good position, which is preferable to pointing at a false position and losing the link.
-
-**How it works**: for each incoming fix the firmware computes the apparent speed between the last accepted fix and the current one — straight-line distance divided by the elapsed time, in m/s (not a speed reported by the telemetry). If it is equal to or greater than the threshold, the fix is discarded and the last-accepted position does not advance; the next fix is compared against the same reference. The filter runs regardless of the EPS feature being enabled.
-
-**Choosing the value**: set it above the maximum ground speed the target can actually reach, with margin (e.g. ~1.5× its cruise speed). The apparent speed is always bounded by the real speed (the straight-line distance between two fixes is never longer than the path flown), so a threshold above the target's maximum speed never rejects legitimate movement — only genuine GPS jumps. A threshold below the target's speed rejects every fix: in straight flight the tracker freezes on the last accepted position, and in turning flight it updates only when the geometry momentarily brings the apparent speed back below the threshold (the pan jumps).
+The speed threshold filter is listed here only because the parameter is grouped next to the EPS parameters in the configuration, but it is **not** part of EPS: the filter runs whenever `max_speed_filter` is non-zero, regardless of the EPS feature being enabled. It is documented in its own page: [Speed filter](configuration-speed-filter.md).
 
 ### `eps_frequency`
 
