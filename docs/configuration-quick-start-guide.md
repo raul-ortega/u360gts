@@ -22,11 +22,11 @@ After configuring pan0 and calibrating the magnetometer, we have to be sure that
 
 Note: if the board is mounted rotated, vertically or at any other non-standard angle, declare the mounting with the board alignment parameters (`align_board_roll` / `align_board_pitch` / `align_board_yaw`) and calibrate afterwards — see [Board Alignment](configuration-compass.md#board-alignment-vertical--non-standard-mounting). Do not use the OFFSET parameter for this.
 
-4.- **Configure OFFSET** parameter (fine-tuning only).
+4.- **Configure OFFSET** parameter (fine-tuning only — usually not needed).
 
-If when giving the command to point north the tracker remains some degrees out of phase, you must set the offset parameter with that value (within -360 to 360 degrees). You may adjust it with the up and down arrows as well.
+The controller can be mounted in any orientation: declare it with the board alignment parameters (`align_board_roll` / `align_board_pitch` / `align_board_yaw`) and the magnetometer alignment (`align_mag`) — see the note in step 3 and [Board Alignment](configuration-compass.md#board-alignment-vertical--non-standard-mounting) — then save, reboot, and calibrate the magnetometer afterwards. Do not use OFFSET for the mounting orientation.
 
-Note: OFFSET only fine-tunes a residual heading error after the calibration. If the board is physically rotated, declare the mounting with `align_board_yaw` instead (see the [Board Alignment](configuration-compass.md#board-alignment-vertical--non-standard-mounting) note above).
+OFFSET only corrects a residual heading error: if, after calibrating, the tracker remains a few degrees off when pointing north, set `offset` to that value (within -360 to 360 degrees). You may adjust it with the up and down arrows as well. During tracking, the buttons act as an offset trim (`offset_trim`, -20 to 20 degrees) for small corrections on the fly (see step 9).
 
 [Read more...](configuration-offset.md)
 
