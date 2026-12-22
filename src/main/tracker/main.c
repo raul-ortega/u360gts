@@ -392,6 +392,12 @@ void tracker_setup(void)
       (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated))
       beeperConfirmationBeeps(3);
 
+  // Issue #173 (AlexC176): double beep at boot when telemetry home is set
+  // to AUTO but the GPS feature is enabled - home will come from the local
+  // GPS (the warning screen for boards with an OLED is in io/display.c).
+  if (masterConfig.telemetry_home == 1 && feature(FEATURE_GPS))
+      beeperConfirmationBeeps(2);
+
   epsVectorsInit(&targetLast,&targetCurrent,&targetEstimated,masterConfig.eps_interpolation,masterConfig.eps_interpolation_points);
 
   targetPosition.home_alt = -32768;

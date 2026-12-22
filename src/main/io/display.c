@@ -257,6 +257,14 @@ static bool calibrationWarningsRequired(void)
            (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated);
 }
 
+static bool homeSourceWarningRequired(void)
+{
+    // Issue #173 (AlexC176): telemetry_home=AUTO with the GPS feature
+    // enabled is a dead configuration - couldTelemetrySetHome() requires
+    // !feature(FEATURE_GPS), so home will always come from the local GPS.
+    return masterConfig.telemetry_home == 1 && feature(FEATURE_GPS);
+}
+
 static const char* const telemetry_protocols_Titles[]={
 	"SERVOTEST     ",
 	"CALIBRATING_MAG",
@@ -669,6 +677,10 @@ static void showCalibrationWarningPage(void)
     if (sensors(SENSOR_MAG) && !masterConfig.mag_calibrated) {
         i2c_OLED_set_line(rowIndex++);
         i2c_OLED_send_string("MAG NOT CALIBRATED");
+    }
+    if (homeSourceWarningRequired()) {
+        i2c_OLED_set_line(rowIndex++);
+        i2c_OLED_send_string("HOME FROM LOCAL GPS");
     }
 }
 
@@ -1301,14 +1313,15 @@ void updateDisplay(void)
     nextDisplayUpdateAt = now + DISPLAY_UPDATE_FREQUENCY;
 
     // Issue #174: when the welcome logo period expires with a persistent
-    // calibration flag still unset, take over the upcoming page change and
-    // show the dedicated warning screen for 8 s before the normal page cycle
-    // starts. Shown once per power-on; after the timeout the cycle logic
-    // below resumes normally (nextPageAt was moved to the end of the screen).
+    // calibration flag still unset (or the issue #173 telemetry-home vs
+    // local-GPS conflict), take over the upcoming page change and show the
+    // dedicated warning screen for 8 s before the normal page cycle starts.
+    // Shown once per power-on; after the timeout the cycle logic below
+    // resumes normally (nextPageAt was moved to the end of the screen).
     if (!calibrationWarningShown && pageState.pageId == PAGE_WELCOME &&
             (int32_t)(now - pageState.nextPageAt) >= 0L) {
         calibrationWarningShown = true;
-        if (calibrationWarningsRequired()) {
+        if (calibrationWarningsRequired() || homeSourceWarningRequired()) {
             pageState.pageId = PAGE_CALIBRATION_WARNING;
             calibrationWarningEndsAt = now + CALIBRATION_WARNING_DURATION;
             pageState.nextPageAt = calibrationWarningEndsAt;
