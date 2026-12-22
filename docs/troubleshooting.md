@@ -34,7 +34,9 @@ produces observations that cannot be attributed to a single cause.
   `feature -GPS`, `set telemetry_home = AUTO`, `set telemetry_min_sats = 6`
   (or your preferred value), and place the aircraft at the tracker position
   (right next to it) before powering on, so that the home taken from the
-  aircraft telemetry coincides with the tracker's actual position. Full
+  aircraft telemetry coincides with the tracker's actual position. The tracker
+  itself warns at boot when both are configured (warning page
+  `HOME FROM LOCAL GPS`, or a double beep on boards without a display). Full
   procedure: [Set HOME position](set-home.md).
 - **Home from local GPS does not work.** It requires `feature GPS` and a fix
   with at least `gps_min_sats` satellites. Indoors there is usually no fix:

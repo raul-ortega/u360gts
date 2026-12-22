@@ -45,6 +45,12 @@ status:
   pan or magnetometer calibration flags are missing (`PAN NOT CALIBRATED` /
   `MAG NOT CALIBRATED`), once per power-on, and the same condition triggers a
   **startup beep** (works without a display).
+- Since firmware 12.0.0 (issue #173) the same warning page also covers the
+  home-source conflict: when `telemetry_home = AUTO` while the GPS feature is
+  enabled — a dead configuration, home will always come from the local GPS —
+  an extra line `HOME FROM LOCAL GPS` is shown once per power-on, and a
+  **double beep** (distinct from the calibration triple beep) sounds at boot
+  (works without a display).
 - The telemetry page carries a **status glyph** at the end of the HOME SET line
   (see [Telemetry screen](display-telemetry.md)).
 - With `AUTODETECT`, the **detected protocol name** appears in the title as

@@ -53,7 +53,7 @@ In case of not using Local GPS, and avoiding to use buttons to set home position
 Min Sats: 6 minimum, the higher, if your GPS takes many satellites, the better.
 Home: AUTO (From telemetry).
 
-Important: make sure the GPS feature is disabled (`feature -GPS`). When the GPS feature is active it takes priority over telemetry when setting the home — by design, because the aircraft may be powered on at some distance from the tracker, and the position reported by telemetry is the aircraft's, not the tracker's. With the GPS feature off, place the aircraft at the tracker position before power-on so that the home taken from the telemetry matches the tracker's actual position.
+Important: make sure the GPS feature is disabled (`feature -GPS`). When the GPS feature is active it takes priority over telemetry when setting the home — by design, because the aircraft may be powered on at some distance from the tracker, and the position reported by telemetry is the aircraft's, not the tracker's. With the GPS feature off, place the aircraft at the tracker position before power-on so that the home taken from the telemetry matches the tracker's actual position. If this conflicting configuration is left active, the tracker warns at boot (warning page `HOME FROM LOCAL GPS`, or a double beep on boards without a display).
 
 [Read more...](set-home.md)
 
